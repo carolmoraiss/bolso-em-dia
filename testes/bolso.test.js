@@ -72,7 +72,7 @@ function carregarPagina() {
   assert.ok(logica.includes('function resumo(') && cripto.includes('function decifrar('), 'trechos da página encontrados');
   const ctx = vm.createContext({ console, Intl, URL, crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob });
   vm.runInContext(`var window = this, localStorage; (function(){ ${logica}${cripto}
-    this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
+    this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
@@ -97,11 +97,11 @@ function exemplo() {
       { id: 'a2', nome: 'Licenciamento', valor: 240, mes: 4, parcelas: 1, reservado: 0 }
     ],
     porquinhos: [
-      { id: 'p1', nome: 'Viagem', meta: 3000, guardado: 600, ate: '2027-12', mensal: 0 },
+      { id: 'p1', nome: 'Viagem', meta: 3000, guardado: 600, ate: '2027-12', mensal: 0, onde: 'Banco Exemplo', aplicacao: 'cdb', taxa: 110 },
       { id: 'p2', nome: 'Reserva', meta: 0, guardado: 0, ate: null, mensal: 150 }
     ],
     besteira: { teto: 300, gastos: [{ id: 'b1', data: '2027-01-05', desc: 'Café', cat: 'lanche', valor: 25, mes: '2027-01' }] },
-    historico: [], quitadas: [],
+    historico: [], quitadas: [], taxas: { cdi: 13.65, ipca: 4.63 },
     fgts: { ativo: true, saldo: 10000, bruto: 5000, aliquota: 8, tr: 0.15, decimo: true, ferias: 3 }
   });
 }
@@ -221,6 +221,34 @@ test('mês do Bolso: segue o calendário ou vira no dia em que a fatura fecha', 
   assert.equal(pg.diasDoCiclo(pg.cicloDoBolso(4, new Date(2026, 10, 30)), new Date(2026, 10, 30)).passados, 26);
   assert.equal(pg.normalizar({ salario: 1, contas: [], cartao: { fechamento: 4 } }).cartao.fechamento, 4);
   for (const ruim of [0, 32, -1, '4', null]) assert.equal(pg.normalizar({ salario: 1, contas: [], cartao: { fechamento: ruim } }).cartao.fechamento, null, String(ruim));
+});
+
+test('porquinho: guarda onde está e estima quanto rende em cada aplicação', () => {
+  const s = exemplo(), tx = s.taxas, perto = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  const rende = (aplicacao, taxa, guardado = 1000, taxas = tx) => pg.rendimentoPorquinho({ aplicacao, taxa, guardado }, taxas, 0.15);
+  assert.equal(s.porquinhos[0].onde, 'Banco Exemplo');
+  const cdb = rende('cdb', 110);
+  perto(cdb.anual, 1.1 * 0.1365);
+  assert.equal(cdb.mes, 11.73);
+  assert.equal(cdb.isento, false);
+  perto(rende('tesouroPre', 12).anual, 0.12);
+  perto(rende('tesouroIpca', 6).anual, 1.0463 * 1.06 - 1);
+  assert.equal(rende('lci', 95).isento, true);
+  perto(rende('poupanca', null).mensal, 1.005 * 1.0015 - 1);
+  perto(rende('poupanca', null, 1000, { cdi: 7, ipca: null }).mensal, Math.pow(1 + 7.1 * 0.7 / 100, 1 / 12) * 1.0015 - 1);
+  assert.equal(rende('parado', null), null);
+  assert.equal(rende('', 100), null);
+  assert.equal(rende('cdb', 110, 1000, { cdi: null, ipca: null }).falta, 'cdi');
+  assert.equal(rende('tesouroIpca', 6, 1000, { cdi: 13, ipca: null }).falta, 'ipca');
+  assert.equal(rende('cdbPre', null).falta, 'taxa');
+  const n = pg.normalizar({ salario: 1, contas: [], taxas: { cdi: 500, ipca: '4' },
+    porquinhos: [{ onde: `<b>${'x'.repeat(80)}`, aplicacao: '__proto__', taxa: -3 }, { aplicacao: 'toString', taxa: 1e6 }] });
+  assert.equal(n.porquinhos[0].onde.length, 40);
+  assert.equal(n.porquinhos[0].aplicacao, '');
+  assert.equal(n.porquinhos[0].taxa, null);
+  assert.equal(n.porquinhos[1].aplicacao, '');
+  assert.equal(n.porquinhos[1].taxa, null);
+  assert.deepEqual({ ...n.taxas }, { cdi: null, ipca: null });
 });
 
 test('nome do perfil perde espaços e caracteres de controle', () => {
