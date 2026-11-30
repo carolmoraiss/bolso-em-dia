@@ -138,7 +138,9 @@ h1{margin:0;font-family:var(--font-display);font-weight:750;font-size:clamp(1.35
 .mini-dl dt{color:var(--muted)}
 .mini-dl dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mini-dl small{color:var(--muted);font-weight:500;margin-left:4px}
-.hero-card{position:relative;overflow:hidden;background:var(--accent)!important;color:var(--accent-ink);border-color:transparent!important;box-shadow:inset 0 0 0 5px var(--accent),inset 0 0 0 6px var(--guilloche)}
+.hero-card{position:relative;overflow:hidden;background:var(--accent)!important;color:var(--accent-ink);border-color:transparent!important;box-shadow:inset 0 0 0 5px var(--accent),inset 0 0 0 6px var(--guilloche);transition:background-color .3s ease,box-shadow .3s ease}
+.hero-card[data-estado="warn"]{background:var(--warn-ink)!important;box-shadow:inset 0 0 0 5px var(--warn-ink),inset 0 0 0 6px var(--guilloche)}
+.hero-card[data-estado="bad"]{background:var(--bad-ink)!important;box-shadow:inset 0 0 0 5px var(--bad-ink),inset 0 0 0 6px var(--guilloche)}
 .hero-card > :not(canvas){position:relative}
 .hero-card .eyebrow,.hero-card .hint{color:inherit;opacity:.85}
 #roseta{position:absolute;right:-80px;top:50%;transform:translateY(-50%);width:300px;height:300px;pointer-events:none;animation:roseta-gira 180s linear infinite}
@@ -271,6 +273,8 @@ h1{margin:0;font-family:var(--font-display);font-weight:750;font-size:clamp(1.35
 .info:empty{display:none}
 .cel-info{padding:7px 10px;font-size:.86rem;text-align:right;font-variant-numeric:tabular-nums}
 .cel-info small{color:var(--muted)}
+.desconta{display:inline-flex;align-items:center;gap:6px;min-height:24px;margin-top:4px;font-size:.76rem;color:var(--muted);cursor:pointer}
+.desconta input{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
 .del{appearance:none;border:0;background:none;color:var(--faint);width:34px;height:34px;border-radius:8px;cursor:pointer;display:grid;place-items:center;margin-top:1px;transition:background-color .15s ease,color .15s ease}
 .del:hover{background:var(--bad-soft);color:var(--bad-ink)}
 .del svg{width:17px;height:17px}
@@ -321,6 +325,12 @@ h1{margin:0;font-family:var(--font-display);font-weight:750;font-size:clamp(1.35
 .porq-topo .cx{flex:1}
 .porq-topo input{font-family:var(--font-display);font-weight:650;font-size:1.08rem}
 .porq-campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.porq-onde{padding-top:12px;border-top:1px dashed var(--line)}
+.porq-onde > :first-child{grid-column:1/-1}
+.porq-rende{display:grid;gap:2px}
+.porq-rende p{margin:0;font-size:.86rem}
+.taxas-fonte{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-top:10px}
+.taxas-fonte .hint{margin:0}
 
 .porq-res{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .porq-num{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}

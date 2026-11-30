@@ -35,7 +35,7 @@
           <button type="button" class="menu-item perigo" data-acao="recomecar"><span data-icon="reset"></span>Recomeçar do zero</button>
         </div>
       </details>
-      <input type="file" id="arquivoBackup" accept="application/json,.json" hidden>
+      <input type="file" id="arquivoBackup" accept="application/json,.json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
     </div>
   </div>
 </header>
@@ -157,6 +157,11 @@
         <aside class="grade-col" aria-label="Faturas e limite do cartão">
           <details class="card dobra" data-dobra><summary><h3>Faturas dos próximos meses <small class="muted">(R$)</small></h3><span class="dobra-resumo" id="ctMiniResumo"></span></summary><div class="mini-cols" id="ctMini"></div></details>
           <details class="card dobra" data-dobra>
+            <summary><h3>Fechamento da fatura</h3><span class="dobra-resumo" id="ctFechResumo"></span></summary>
+            <label class="campo-rot"><span class="lbl">Dia em que a fatura fecha</span><span class="cx boxed num"><input type="text" id="inFechamento" data-g="fechamento" data-t="int" inputmode="numeric" maxlength="2" placeholder="fim do mês" aria-describedby="fechDica"></span></label>
+            <p class="hint" id="fechDica">O mês do Bolso vira nesse dia: é quando o botão Fechar o mês fica em destaque. Em branco, ele vira no fim do mês do calendário.</p>
+          </details>
+          <details class="card dobra" data-dobra>
             <summary><h3>Limite</h3><span class="dobra-resumo" id="ctLimiteResumo"></span></summary>
             <label class="campo-rot"><span class="lbl">Limite do cartão</span><span class="cx boxed num"><span>R$</span><input type="text" id="inLimite" data-g="limite" data-t="money" inputmode="decimal" placeholder="opcional"></span></label>
             <div class="ct-limite" id="ctLimite"></div>
@@ -200,6 +205,15 @@
           <output class="sim-res" id="simRes"></output>
           <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Criar este porquinho</button>
           </form>
+        </details>
+        <details class="card dobra" data-dobra>
+          <summary><h3>Taxas de referência</h3><span class="dobra-resumo" id="taxasResumo"></span></summary>
+          <div class="form-grid">
+            <label class="campo-rot"><span class="lbl">CDI ao ano</span><span class="cx boxed num"><input type="text" id="inCdi" data-g="cdi" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
+            <label class="campo-rot"><span class="lbl">IPCA em 12 meses</span><span class="cx boxed num"><input type="text" id="inIpca" data-g="ipca" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
+          </div>
+          <p class="hint">Servem para estimar quanto cada porquinho rende. A página busca as duas no Banco Central uma vez por mês, e você pode digitar outro valor.</p>
+          <div class="taxas-fonte"><p class="hint" id="taxasFonte" role="status"></p><button type="button" class="btn btn-sm" id="btnTaxas">Atualizar agora</button></div>
         </details>
       </div>
       <div class="porqs" id="listaPorq"></div>
@@ -376,6 +390,7 @@
     <p class="hint">Faça isso quando o mês terminar e as contas estiverem pagas. O que vai acontecer:</p>
     <ul class="dlg-lista" id="dfLista"></ul>
     <label class="check" id="dfPorqRot"><input type="checkbox" id="dfPorq" checked><span>Guardei o valor dos porquinhos este mês (somar em cada um)</span></label>
+    <label class="check" id="dfRendeRot" hidden><input type="checkbox" id="dfRende" checked><span>Somar o rendimento estimado do mês nos porquinhos</span></label>
     <div class="dlg-acoes">
       <button class="btn" value="cancel" type="submit">Cancelar</button>
       <button class="btn btn-primary" value="ok" type="submit" id="dfOk">Fechar o mês</button>

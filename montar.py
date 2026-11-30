@@ -6,7 +6,7 @@ FONTE = RAIZ / 'fonte'
 DIST = RAIZ / 'dist'
 
 CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src https://fonts.gstatic.com; img-src data: blob:; connect-src 'none'; "
+       "font-src https://fonts.gstatic.com; img-src data: blob:; connect-src https://api.bcb.gov.br; "
        "base-uri 'none'; form-action 'none'; object-src 'none'")
 
 SEM_MOLDURA = ("<script>if (window.top !== window.self && location.protocol !== 'file:') "

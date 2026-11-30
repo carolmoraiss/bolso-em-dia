@@ -15,9 +15,9 @@ Para usar, abra **<https://carolmoraiss.github.io/bolso-em-dia/>** no computador
 
 - **Ver o mês de uma vez**: quanto entra, quanto já está comprometido, quanto fica livre e quanto dá para guardar sem apertar, sempre com uma margem para imprevistos.
 - **Contas e parcelas**: contas fixas, assinaturas e empréstimos, com quantas parcelas faltam e o mês em que cada uma termina.
-- **Cartão de crédito**: compras parceladas, limite usado e a fatura dos próximos meses.
-- **Gastos do ano**: IPVA, licenciamento e seguros, à vista ou parcelados. Para os de pagamento à vista, a página separa um pouco por mês até o vencimento.
-- **Porquinhos**: metas com ou sem prazo. A página calcula quanto guardar por mês e avisa quando o ritmo atual não chega a tempo.
+- **Cartão de crédito**: compras parceladas, limite usado, a fatura dos próximos meses e o dia em que a fatura fecha. Com esse dia preenchido, o mês do Bolso vira no fechamento da fatura, e não no fim do mês do calendário.
+- **Gastos do ano**: IPVA, licenciamento e seguros, à vista ou parcelados. Para os de pagamento à vista, a página separa um pouco por mês até o vencimento. Cada gasto tem a opção **Descontar do saldo**: desmarcada, o gasto continua na lista, mas não pesa no saldo do mês nem soma ao que já foi separado. Serve para quando o dinheiro já foi separado por fora.
+- **Porquinhos**: metas com ou sem prazo. A página calcula quanto guardar por mês e avisa quando o ritmo atual não chega a tempo. Cada porquinho mostra onde o dinheiro está (banco ou corretora), em qual aplicação (poupança, CDB, LCI/LCA, Tesouro Selic, Prefixado ou IPCA+, caixinha, fundo) e quanto rende por mês e em 12 meses. A conta usa o CDI e o IPCA de **Taxas de referência**, que a página busca no Banco Central uma vez por mês (dá para digitar outro valor). É uma estimativa, antes do IR quando a aplicação paga imposto. Ao fechar o mês, dá para somar esse rendimento ao que já está guardado em cada porquinho; a opção vem marcada e pode ser desmarcada.
 - **Besteiras**: um teto mensal para os gastos pequenos, com anotação rápida pelo botão **Anotar**.
 - **FGTS**: para quem tem carteira assinada. Calcula o depósito do mês, o 13º, o adicional de férias e o rendimento de 3% ao ano mais a TR, atualiza o saldo a cada mês fechado e mostra uma estimativa para os próximos 3 anos.
 - **Fechar o mês**: avança para o mês seguinte, desconta as parcelas, registra o que foi quitado e enche os porquinhos. Os próximos 12 meses aparecem projetados.
@@ -72,7 +72,7 @@ No primeiro acesso, o Tostão pergunta só o seu nome e o salário. Depois disso
 1. Abra **<https://carolmoraiss.github.io/bolso-em-dia/>** no computador ou no celular.
 2. No celular, use **Adicionar à tela inicial** (no Safari, pelo botão Compartilhar; no Chrome, pelo menu ⋮) para abrir como um aplicativo.
 
-Os dados ficam só no navegador daquele aparelho e não são enviados para o GitHub nem para ninguém. Limpar os dados do navegador apaga tudo, então exporte um backup de vez em quando em **⋯ › Exportar backup**. Se passar de 30 dias sem backup, o Tostão lembra. Para levar os dados a outro aparelho, exporte num e use **⋯ › Importar backup** no outro.
+Os dados ficam só no navegador daquele aparelho e não são enviados para o GitHub nem para ninguém. Limpar os dados do navegador apaga tudo, então exporte um backup de vez em quando em **⋯ › Exportar backup**. Se passar de 30 dias sem backup, o Tostão lembra. Para levar os dados a outro aparelho, exporte num e use **⋯ › Importar backup** no outro. O **Importar backup** também aceita a planilha do Bolso em Dia baixada do Google Sheets em `.xlsx` (**Arquivo › Fazer download › Microsoft Excel**), o que serve para trazer os dados de outra conta Google.
 
 ### Arquivo baixado
 
@@ -125,7 +125,7 @@ A página do link e o arquivo guardam os dados no navegador. A versão do Google
 - **Do Google para o aparelho:** na versão do Google, escolha **Neste aparelho**. A página baixa um arquivo e abre a versão sem conta, onde você toca em **Tenho um backup**.
 - **Quem já usa pelo Google** e abre o link pela primeira vez pode tocar em **Já uso o Bolso em Dia pelo Google**, na tela de boas-vindas.
 
-Antes de substituir qualquer coisa, a importação mostra o que existe em cada lado (salário, quantidade de contas, compras no cartão, porquinhos e mês de referência) e pergunta qual manter. Logo depois, ainda dá para desfazer. O arquivo baixado não tem senha, então apague-o depois de importar.
+Antes de substituir qualquer coisa, a importação mostra o que existe em cada lado (salário, quantidade de contas, compras no cartão, porquinhos e mês de referência) e pergunta qual manter. Logo depois, ainda dá para desfazer. O arquivo baixado sai protegido com senha, e você digita a mesma senha ao importar. Dá para escolher baixar sem senha; nesse caso, apague o arquivo depois de importar.
 
 ## Como os dados são salvos no Google
 
@@ -154,7 +154,7 @@ Antes de substituir qualquer coisa, a importação mostra o que existe em cada l
 - **Sem injeção de fórmula**: textos que começam com `=`, `+`, `-` ou `@` são gravados na planilha como texto, nunca como fórmula. Isso impede, por exemplo, uma fórmula que mande os dados da planilha para outro site.
 - **Limites no servidor**: envios grandes demais ou fora do formato são recusados, e a gravação usa trava para dois aparelhos não escreverem ao mesmo tempo.
 - **Backup com senha**: **⋯ › Exportar backup** oferece proteger o arquivo com senha, usando AES-256-GCM e chave derivada com PBKDF2-SHA256 em 310 mil iterações. Sem a senha o arquivo é ilegível, e se ele for alterado a importação é recusada.
-- **Página isolada**: a versão do link e do arquivo traz uma Content Security Policy que impede a página de carregar ou enviar qualquer coisa para outros sites, com exceção das fontes do Google. Nenhum endereço é enviado junto (referrer desligado). Ela também se recusa a aparecer dentro de outro site, o que impede alguém de esconder a página atrás de botões falsos (clickjacking).
+- **Página isolada**: a versão do link e do arquivo traz uma Content Security Policy que impede a página de carregar ou enviar qualquer coisa para outros sites, com exceção das fontes do Google e da consulta mensal do CDI e do IPCA na API pública do Banco Central (`api.bcb.gov.br`). Essa consulta não leva nenhum dado seu; o Banco Central vê só o endereço IP, uma vez por mês. Nenhum endereço é enviado junto (referrer desligado). Ela também se recusa a aparecer dentro de outro site, o que impede alguém de esconder a página atrás de botões falsos (clickjacking).
 - **Publicação verificada**: o GitHub Pages só recebe uma versão nova depois que lint, testes e `npm audit` passam. As actions do GitHub ficam fixadas pelo SHA do commit, e não por uma tag que poderia ser trocada.
 - **Nenhuma biblioteca de terceiros** dentro da página ou do servidor. As ferramentas de desenvolvimento ficam com versão exata no `package.json`, e o `npm audit` não aponta nenhuma falha.
 - **Computador emprestado**: **⋯ › Apagar dados deste aparelho** remove a cópia do navegador. No modo Google, os dados continuam na planilha.
