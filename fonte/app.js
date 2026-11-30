@@ -421,7 +421,7 @@ function xmlTexto(s){
     return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : '';
   });
 }
-function xmlAtributos(s){ const o = {}; String(s).replace(/([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = xmlTexto(v); return ''; }); return o; }
+function xmlAtributos(s){ const o = Object.create(null); String(s).replace(/([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = xmlTexto(v); return ''; }); return o; }
 function xmlTs(s){ return (String(s).replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').match(/<(?:\w+:)?t\b[^>]*>[\s\S]*?<\/(?:\w+:)?t>|<(?:\w+:)?t\b[^>]*\/>/g) || [])
   .map((t) => { return xmlTexto(t.replace(/^<[^>]*>/, '').replace(/<\/[^>]*>$/, '').replace(/^<[^>]*\/>$/, '')); }).join(''); }
 function colunaXlsx(ref){ let c = 0; for (const ch of String(ref).replace(/\d/g, '').toUpperCase()) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; }
@@ -450,10 +450,10 @@ function linhasXlsx(xml, compartilhadas){
 async function abasDoXlsx(buf){
   const zip = await lerZip(buf), wb = await zip.texto('xl/workbook.xml');
   if (!wb) throw new Error('não é planilha');
-  const rels = {}, compartilhadas = [];
+  const rels = Object.create(null), compartilhadas = [];
   for (const [, atr] of String(await zip.texto('xl/_rels/workbook.xml.rels') || '').matchAll(/<(?:\w+:)?Relationship\b([^>]*?)\/?>/g)) { const a = xmlAtributos(atr); rels[a.Id] = a.Target; }
   for (const [, si] of String(await zip.texto('xl/sharedStrings.xml') || '').matchAll(/<(?:\w+:)?si\b[^>]*>([\s\S]*?)<\/(?:\w+:)?si>/g)) compartilhadas.push(xmlTs(si));
-  const abas = {};
+  const abas = Object.create(null);
   for (const [, atr] of wb.matchAll(/<(?:\w+:)?sheet\b([^>]*?)\/?>/g)) {
     const a = xmlAtributos(atr), id = (String(atr).match(/\s\w+:id="([^"]*)"/) || [])[1], alvo = rels[id];
     if (!a.name || !alvo) continue;
@@ -465,7 +465,7 @@ async function abasDoXlsx(buf){
 }
 function estadoDaPlanilha(abas){
   const aba = function(nome){ return (abas[nome] || []).slice(1).filter((r) => { return r.some((c) => { return c !== '' && c != null; }); }); };
-  const cfg = {};
+  const cfg = Object.create(null);
   aba('Config').forEach((r) => { if (r[0]) cfg[String(r[0]).trim()] = r[1]; });
   const numero = function(v){
     if (v === '' || v == null || typeof v === 'boolean') return null;

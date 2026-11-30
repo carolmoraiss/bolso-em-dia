@@ -430,6 +430,11 @@ test('importar: a planilha baixada do Google em .xlsx volta com os mesmos dados'
   assert.ok(pg.ehPlanilhaDoBolso(abas));
   assert.equal(JSON.stringify(pg.normalizar(pg.estadoDaPlanilha(abas))), JSON.stringify(pg.normalizar(dados)));
   assert.equal(pg.ehPlanilhaDoBolso({ Planilha1: [['a']] }), false);
+  const proto = await pg.abasDoXlsx(zipar([['xl/workbook.xml', '<workbook><sheets><sheet name="__proto__" r:id="rId1"/></sheets></workbook>', true],
+    ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>', false],
+    ['xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Chave</t></is></c></row></sheetData></worksheet>', true]]));
+  assert.equal(Object.getPrototypeOf(proto), null);
+  assert.equal(pg.ehPlanilhaDoBolso(proto), false);
   await assert.rejects(pg.abasDoXlsx(new ArrayBuffer(10)));
   await assert.rejects(pg.abasDoXlsx(zipar([['outro.txt', 'oi', true]])));
   const bomba = zipar([['xl/workbook.xml', 'x'.repeat(11 * 1024 * 1024), true]]);
