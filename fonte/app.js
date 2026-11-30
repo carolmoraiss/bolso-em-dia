@@ -376,6 +376,142 @@ function textoStatus(r){
   return 'Contas pagas, porquinhos abastecidos e a margem para imprevistos (' + brl(r.margem) + ') preservada.';
 }
 
+const XLSX_LIMITE = 10 * 1024 * 1024;
+async function lerZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), arquivos = new Map();
+  let fim = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { fim = i; break; }
+  if (fim < 0) throw new Error('não é zip');
+  let p = dv.getUint32(fim + 16, true);
+  for (let k = dv.getUint16(fim + 10, true); k > 0; k--) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip danificado');
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    arquivos.set(new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)), { metodo:dv.getUint16(p + 10, true), tam:dv.getUint32(p + 20, true), local:dv.getUint32(p + 42, true) });
+    p += 46 + nl + el + cl;
+  }
+  let gasto = 0;
+  const texto = async function(nome){
+    const a = arquivos.get(nome);
+    if (!a) return null;
+    if (dv.getUint32(a.local, true) !== 0x04034b50) throw new Error('zip danificado');
+    const ini = a.local + 30 + dv.getUint16(a.local + 26, true) + dv.getUint16(a.local + 28, true), dados = u8.subarray(ini, ini + a.tam);
+    if (a.metodo === 0) { gasto += dados.length; if (gasto > XLSX_LIMITE * 3) throw new Error('grande demais'); return new TextDecoder().decode(dados); }
+    if (a.metodo !== 8) throw new Error('compressão desconhecida');
+    const leitor = new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), partes = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      n += value.length; gasto += value.length;
+      if (n > XLSX_LIMITE || gasto > XLSX_LIMITE * 3) { await leitor.cancel(); throw new Error('grande demais'); }
+      partes.push(value);
+    }
+    const out = new Uint8Array(n);
+    let o = 0;
+    partes.forEach((parte) => { out.set(parte, o); o += parte.length; });
+    return new TextDecoder().decode(out);
+  };
+  return { nomes:[...arquivos.keys()], texto };
+}
+const XML_ENT = { amp:'&', lt:'<', gt:'>', quot:'"', apos:"'" };
+function xmlTexto(s){
+  return String(s).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e) => {
+    if (e[0] !== '#') return XML_ENT[e.toLowerCase()];
+    const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : '';
+  });
+}
+function xmlAtributos(s){ const o = {}; String(s).replace(/([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = xmlTexto(v); return ''; }); return o; }
+function xmlTs(s){ return (String(s).replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').match(/<(?:\w+:)?t\b[^>]*>[\s\S]*?<\/(?:\w+:)?t>|<(?:\w+:)?t\b[^>]*\/>/g) || [])
+  .map((t) => { return xmlTexto(t.replace(/^<[^>]*>/, '').replace(/<\/[^>]*>$/, '').replace(/^<[^>]*\/>$/, '')); }).join(''); }
+function colunaXlsx(ref){ let c = 0; for (const ch of String(ref).replace(/\d/g, '').toUpperCase()) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; }
+function linhasXlsx(xml, compartilhadas){
+  const linhas = [];
+  for (const [, atrLinha, corpo] of String(xml).matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+    const r = (+xmlAtributos(atrLinha).r || linhas.length + 1) - 1, linha = [];
+    if (r > 20000) break;
+    let prox = 0;
+    for (const [, atrCel, dentro] of String(corpo || '').matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+      const a = xmlAtributos(atrCel), col = a.r ? colunaXlsx(a.r) : prox, v = (String(dentro || '').match(/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/) || [])[1];
+      prox = col + 1;
+      if (col < 0 || col > 50) continue;
+      let val = '';
+      if (a.t === 's') val = v == null ? '' : (compartilhadas[+v] ?? '');
+      else if (a.t === 'inlineStr') val = xmlTs(dentro);
+      else if (a.t === 'str' || a.t === 'd') val = v == null ? '' : xmlTexto(v);
+      else if (a.t === 'b') val = v === '1';
+      else if (a.t !== 'e' && v != null && v !== '') { const x = Number(v); val = isFinite(x) ? x : ''; }
+      linha[col] = val;
+    }
+    linhas[r] = Array.from(linha, (x) => { return x === undefined ? '' : x; });
+  }
+  return Array.from(linhas, (x) => { return x || []; });
+}
+async function abasDoXlsx(buf){
+  const zip = await lerZip(buf), wb = await zip.texto('xl/workbook.xml');
+  if (!wb) throw new Error('não é planilha');
+  const rels = {}, compartilhadas = [];
+  for (const [, atr] of String(await zip.texto('xl/_rels/workbook.xml.rels') || '').matchAll(/<(?:\w+:)?Relationship\b([^>]*?)\/?>/g)) { const a = xmlAtributos(atr); rels[a.Id] = a.Target; }
+  for (const [, si] of String(await zip.texto('xl/sharedStrings.xml') || '').matchAll(/<(?:\w+:)?si\b[^>]*>([\s\S]*?)<\/(?:\w+:)?si>/g)) compartilhadas.push(xmlTs(si));
+  const abas = {};
+  for (const [, atr] of wb.matchAll(/<(?:\w+:)?sheet\b([^>]*?)\/?>/g)) {
+    const a = xmlAtributos(atr), id = (String(atr).match(/\s\w+:id="([^"]*)"/) || [])[1], alvo = rels[id];
+    if (!a.name || !alvo) continue;
+    const caminho = alvo[0] === '/' ? alvo.slice(1) : 'xl/' + alvo.replace(/^\.\//, '');
+    const xml = await zip.texto(caminho);
+    if (xml) abas[a.name] = linhasXlsx(xml, compartilhadas);
+  }
+  return abas;
+}
+function estadoDaPlanilha(abas){
+  const aba = function(nome){ return (abas[nome] || []).slice(1).filter((r) => { return r.some((c) => { return c !== '' && c != null; }); }); };
+  const cfg = {};
+  aba('Config').forEach((r) => { if (r[0]) cfg[String(r[0]).trim()] = r[1]; });
+  const numero = function(v){
+    if (v === '' || v == null || typeof v === 'boolean') return null;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    let s = String(v).replace(/[^\d,.-]/g, '');
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    const x = Number(s);
+    return s && isFinite(x) ? x : null;
+  };
+  const txt = function(v){ return v == null ? '' : String(v).trim().replace(/^'(?=[=+\-@])/, ''); };
+  const data = function(v, soMes){
+    if (typeof v !== 'number' || v < 20000 || v > 80000) return txt(v);
+    const iso = new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+    return soMes ? iso.slice(0, 7) : iso;
+  };
+  const sim = function(v){ return v === true || txt(v).toLowerCase() === 'sim'; };
+  const nao = function(v){ return v === false || /^n[ãa]o$/.test(txt(v).toLowerCase()); };
+  const rotulosAplicacao = Object.fromEntries(Object.keys(APLICACOES).map((k) => { return [k, APLICACOES[k].rotulo]; }));
+  return {
+    v:1, dados:numero(cfg.dados) || 1, mesRef:data(cfg.mesRef, true), salario:numero(cfg.salario) || 0, margem:numero(cfg.margem) == null ? 10 : numero(cfg.margem),
+    perfil:{ nome:txt(cfg.nome), criadoEm:data(cfg.criadoEm) },
+    contas:aba('Contas').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), categoria:chaveDe(txt(r[2]), CATEGORIAS), valor:numero(r[3]) || 0, parcelas:numero(r[4]) }; }),
+    cartao:{ limite:numero(cfg.limiteCartao), fechamento:numero(cfg.diaFechamento), itens:aba('Cartão').map((r) => {
+      const atual = numero(r[3]), total = numero(r[4]);
+      return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]) || 0, total, parcelas:total ? total - Math.min(atual || 1, total) + 1 : numero(r[5]) };
+    }) },
+    anuais:aba('Anuais').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]), mes:numero(r[3]), parcelas:numero(r[4]) || 1, reservado:numero(r[5]) || 0, desconta:!nao(r[6]) }; }),
+    porquinhos:aba('Porquinhos').map((r) => {
+      return { id:txt(r[0]), nome:txt(r[1]), meta:numero(r[2]) || 0, guardado:numero(r[3]) || 0, ate:data(r[4], true) || null, mensal:numero(r[5]), exemplo:sim(r[6]),
+        onde:txt(r[7]), aplicacao:txt(r[8]) ? chaveDe(txt(r[8]), rotulosAplicacao) : '', taxa:numero(r[9]) };
+    }),
+    taxas:{ cdi:numero(cfg.cdi), ipca:numero(cfg.ipca) },
+    besteira:{ teto:numero(cfg.tetoBesteira) || 0, gastos:aba('Besteiras').map((r) => {
+      return { id:txt(r[0]), data:data(r[1]), mes:data(r[2], true), desc:txt(r[3]), cat:chaveDe(txt(r[4]), CAT_BESTEIRA), valor:numero(r[5]) || 0, exemplo:sim(r[6]) };
+    }) },
+    historico:aba('Meses').map((r) => {
+      return { mes:data(r[0], true), salario:numero(r[3]) || 0, obrigatorio:numero(r[4]) || 0, cartao:numero(r[5]) || 0, anuais:numero(r[6]) || 0,
+        porquinhos:numero(r[7]) || 0, teto:numero(r[8]) || 0, besteira:numero(r[9]) || 0, livre:numero(r[10]) || 0 };
+    }),
+    quitadas:aba('Quitadas').map((r) => { return { nome:txt(r[0]), mes:data(r[1], true), onde:txt(r[2]) }; }),
+    fgts:{ ativo:sim(cfg.fgtsAtivo), saldo:numero(cfg.fgtsSaldo) || 0, bruto:numero(cfg.fgtsBruto) || 0, aliquota:numero(cfg.fgtsDeposito), tr:numero(cfg.fgtsTR),
+      decimo:!nao(cfg.fgts13), ferias:numero(cfg.fgtsFerias) }
+  };
+}
+function ehPlanilhaDoBolso(abas){ return Boolean(abas.Config && abas.Contas && (abas.Config[0] || [])[0] === 'Chave'); }
+
 let S = carregar();
 const PREFS = carregarPrefs();
 let R = resumo(S);
@@ -1615,6 +1751,7 @@ function exportarBackup(){
 }
 function importarArquivo(f){
   if (f.size > 5 * 1024 * 1024) { toast('Esse arquivo é grande demais para ser um backup do Bolso em Dia.'); return; }
+  if (/\.xlsx$/i.test(f.name || '') || f.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') { importarPlanilha(f); return; }
   const rd = new FileReader();
   rd.onload = function(){
     let o;
@@ -1632,6 +1769,13 @@ function importarArquivo(f){
     aplicarImport(o);
   };
   rd.readAsText(f);
+}
+function importarPlanilha(f){
+  if (typeof DecompressionStream !== 'function') { toast('Este navegador não consegue abrir .xlsx. Atualize o navegador ou use o backup em .json.'); return; }
+  f.arrayBuffer().then(abasDoXlsx).then((abas) => {
+    if (!ehPlanilhaDoBolso(abas)) { toast('Essa planilha não é do Bolso em Dia: faltam as abas Config e Contas.'); return; }
+    aplicarImport(estadoDaPlanilha(abas));
+  }).catch(() => { toast('Não consegui ler essa planilha. Baixe de novo pelo Google Sheets (Arquivo › Fazer download › Microsoft Excel).'); });
 }
 function aplicarImport(o){
   if (!o || typeof o.salario !== 'number' || !Array.isArray(o.contas)) { toast('Esse arquivo não é um backup do Bolso em Dia.'); return; }

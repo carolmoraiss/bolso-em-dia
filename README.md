@@ -72,7 +72,7 @@ No primeiro acesso, o Tostão pergunta só o seu nome e o salário. Depois disso
 1. Abra **<https://carolmoraiss.github.io/bolso-em-dia/>** no computador ou no celular.
 2. No celular, use **Adicionar à tela inicial** (no Safari, pelo botão Compartilhar; no Chrome, pelo menu ⋮) para abrir como um aplicativo.
 
-Os dados ficam só no navegador daquele aparelho e não são enviados para o GitHub nem para ninguém. Limpar os dados do navegador apaga tudo, então exporte um backup de vez em quando em **⋯ › Exportar backup**. Se passar de 30 dias sem backup, o Tostão lembra. Para levar os dados a outro aparelho, exporte num e use **⋯ › Importar backup** no outro.
+Os dados ficam só no navegador daquele aparelho e não são enviados para o GitHub nem para ninguém. Limpar os dados do navegador apaga tudo, então exporte um backup de vez em quando em **⋯ › Exportar backup**. Se passar de 30 dias sem backup, o Tostão lembra. Para levar os dados a outro aparelho, exporte num e use **⋯ › Importar backup** no outro. O **Importar backup** também aceita a planilha do Bolso em Dia baixada do Google Sheets em `.xlsx` (**Arquivo › Fazer download › Microsoft Excel**), o que serve para trazer os dados de outra conta Google.
 
 ### Arquivo baixado
 
