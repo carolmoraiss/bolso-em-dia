@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const zlib = require('node:zlib');
 
 const RAIZ = path.join(__dirname, '..');
 
@@ -70,13 +71,57 @@ function carregarPagina() {
   const logica = app.split('\n').slice(2).join('\n').replace(/let S = carregar\(\);[\s\S]*$/, '');
   const cripto = app.slice(app.indexOf('const CRIPTO_OK'), app.indexOf('let botaoSenha'));
   assert.ok(logica.includes('function resumo(') && cripto.includes('function decifrar('), 'trechos da página encontrados');
-  const ctx = vm.createContext({ console, Intl, URL, crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob });
+  const ctx = vm.createContext({ console, Intl, URL, crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, Blob, DecompressionStream });
   vm.runInContext(`var window = this, localStorage; (function(){ ${logica}${cripto}
-    this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
+    this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, lerZip, abasDoXlsx, estadoDaPlanilha, ehPlanilhaDoBolso, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
 const pg = carregarPagina();
+
+function zipar(arquivos) {
+  const locais = [], central = [];
+  let pos = 0;
+  for (const [nome, conteudo, comprimir] of arquivos) {
+    const bruto = Buffer.from(conteudo, 'utf8'), dados = comprimir ? zlib.deflateRawSync(bruto) : bruto, n = Buffer.from(nome, 'utf8');
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(comprimir ? 8 : 0, 8); lh.writeUInt32LE(dados.length, 18); lh.writeUInt32LE(bruto.length, 22); lh.writeUInt16LE(n.length, 26);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(comprimir ? 8 : 0, 10); ch.writeUInt32LE(dados.length, 20); ch.writeUInt32LE(bruto.length, 24); ch.writeUInt16LE(n.length, 28); ch.writeUInt32LE(pos, 42);
+    locais.push(lh, n, dados); central.push(ch, n);
+    pos += 30 + n.length + dados.length;
+  }
+  const cd = Buffer.concat(central), fim = Buffer.alloc(22);
+  fim.writeUInt32LE(0x06054b50, 0); fim.writeUInt16LE(arquivos.length, 8); fim.writeUInt16LE(arquivos.length, 10); fim.writeUInt32LE(cd.length, 12); fim.writeUInt32LE(pos, 16);
+  const b = Buffer.concat([...locais, cd, fim]);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+}
+
+function xlsxDaPlanilha(planilha) {
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const col = (c) => { let s = ''; for (let n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+  const textos = [], idx = new Map(), abas = planilha.getSheets();
+  const folhas = abas.map((aba, i) => {
+    const porLinha = {};
+    for (const [k, v] of Object.entries(aba.cel)) { const [r, c] = k.split(',').map(Number); (porLinha[r] ||= []).push([c, v]); }
+    const linhas = Object.keys(porLinha).map(Number).sort((a, b) => a - b).map((r) => `<row r="${r}">` + porLinha[r].sort((a, b) => a[0] - b[0]).map(([c, v]) => {
+      const ref = col(c) + r;
+      if (v === '' || v == null) return `<c r="${ref}" s="1"/>`;
+      if (typeof v === 'number') return `<c r="${ref}" s="2"><v>${v}</v></c>`;
+      if (aba.nome === 'Config' && c === 3) return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+      if (!idx.has(v)) { idx.set(v, textos.length); textos.push(v); }
+      return `<c r="${ref}" t="s"><v>${idx.get(v)}</v></c>`;
+    }).join('') + '</row>').join('');
+    return [`xl/worksheets/sheet${i + 1}.xml`, `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1"/></cols><sheetData>${linhas}</sheetData></worksheet>`, i % 2 === 0];
+  });
+  const ss = textos.map((t, i) => i === 0 ? `<si><r><rPr><b/></rPr><t>${esc(t)}</t></r></si>` : `<si><t xml:space="preserve">${esc(t)}</t></si>`).join('');
+  return zipar([
+    ['xl/workbook.xml', `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${abas.map((a, i) => `<sheet name="${esc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`, true],
+    ['xl/_rels/workbook.xml.rels', `<Relationships>${abas.map((a, i) => `<Relationship Id="rId${i + 1}" Type="x" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`, false],
+    ['xl/sharedStrings.xml', `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${ss}</sst>`, true],
+    ...folhas
+  ]);
+}
 
 function exemplo() {
   return pg.normalizar({
@@ -370,6 +415,39 @@ test('servidor: guarda se o gasto anual desconta do saldo e completa a coluna em
   srv.salvarDados(JSON.stringify(dados), 1);
   assert.equal(aba.getRange(1, 7).getValue(), 'Desconta do saldo do mês (sim ou não)');
   assert.equal(aba.getRange(1, 6).getValue(), 'Já separado (só à vista)');
+});
+
+test('importar: a planilha baixada do Google em .xlsx volta com os mesmos dados', async () => {
+  const planilha = criarPlanilha();
+  const srv = carregarServidor(planilha);
+  const dados = exemplo();
+  dados.contas[0].nome = 'Café & <pão> "da" esquina';
+  dados.contas[1].nome = '=1+1';
+  dados.anuais[1].desconta = false;
+  dados.cartao.fechamento = 4;
+  srv.salvarDados(JSON.stringify(dados), 0);
+  const abas = await pg.abasDoXlsx(xlsxDaPlanilha(planilha));
+  assert.ok(pg.ehPlanilhaDoBolso(abas));
+  assert.equal(JSON.stringify(pg.normalizar(pg.estadoDaPlanilha(abas))), JSON.stringify(pg.normalizar(dados)));
+  assert.equal(pg.ehPlanilhaDoBolso({ Planilha1: [['a']] }), false);
+  const proto = await pg.abasDoXlsx(zipar([['xl/workbook.xml', '<workbook><sheets><sheet name="__proto__" r:id="rId1"/></sheets></workbook>', true],
+    ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>', false],
+    ['xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Chave</t></is></c></row></sheetData></worksheet>', true]]));
+  assert.equal(Object.getPrototypeOf(proto), null);
+  assert.equal(pg.ehPlanilhaDoBolso(proto), false);
+  await assert.rejects(pg.abasDoXlsx(new ArrayBuffer(10)));
+  await assert.rejects(pg.abasDoXlsx(zipar([['outro.txt', 'oi', true]])));
+  const bomba = zipar([['xl/workbook.xml', 'x'.repeat(11 * 1024 * 1024), true]]);
+  await assert.rejects(pg.abasDoXlsx(bomba), /grande demais/);
+});
+
+test('importar: datas que o Sheets virou número voltam para AAAA-MM', () => {
+  const s = pg.estadoDaPlanilha({ Config: [['Chave', 'Valor'], ['mesRef', 46357], ['salario', '4.000,00']], Contas: [['ID']],
+    Porquinhos: [['ID'], ['p1', 'Viagem', 3000, 600, 46722, '', '', 'Banco', 'CDB pós-fixado', 110]] });
+  assert.equal(s.mesRef, '2026-12');
+  assert.equal(s.salario, 4000);
+  assert.equal(s.porquinhos[0].ate, '2027-12');
+  assert.equal(s.porquinhos[0].aplicacao, 'cdb');
 });
 
 test('servidor: texto que começa com = + - @ nunca vira fórmula', () => {
