@@ -6,6 +6,14 @@ const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov'
 const MESES_LONGOS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const CATEGORIAS = { casa:'Casa e contas', transporte:'Transporte', alimentacao:'Alimentação', saude:'Saúde', educacao:'Educação', assinaturas:'Assinaturas', cuidados:'Cuidados pessoais', emprestimos:'Empréstimos', outros:'Outros' };
 const CAT_BESTEIRA = { delivery:'Delivery', lanche:'Lanche e café', online:'Compras online', lazer:'Lazer', outros:'Outros' };
+const APLICACOES = {
+  parado:{ rotulo:'Sem rendimento', tipo:'nada' }, poupanca:{ rotulo:'Poupança', tipo:'poupanca', isento:true },
+  caixinha:{ rotulo:'Conta remunerada ou caixinha', tipo:'cdi' }, cdb:{ rotulo:'CDB pós-fixado', tipo:'cdi' }, cdbPre:{ rotulo:'CDB prefixado', tipo:'pre' },
+  cdbIpca:{ rotulo:'CDB IPCA+', tipo:'ipca' }, lci:{ rotulo:'LCI ou LCA', tipo:'cdi', isento:true }, tesouroSelic:{ rotulo:'Tesouro Selic', tipo:'cdi' },
+  tesouroPre:{ rotulo:'Tesouro Prefixado', tipo:'pre' }, tesouroIpca:{ rotulo:'Tesouro IPCA+', tipo:'ipca' }, fundo:{ rotulo:'Fundo DI ou renda fixa', tipo:'cdi' },
+  outros:{ rotulo:'Outro', tipo:'pre' }
+};
+const TAXA_UNIDADE = { cdi:['Quanto do CDI', '% do CDI'], pre:['Taxa', '% ao ano'], ipca:['IPCA mais', '% ao ano'] };
 const SECOES = [['resumo','Resumo'],['destino','Para onde vai'],['contas','Contas'],['cartao','Cartão'],['anuais','Anuais'],['porquinhos','Porquinhos'],['besteiras','Besteiras'],['fgts','FGTS'],['projecao','Próximos 12 meses'],['dividas','Dívidas'],['historico','Histórico']];
 const SUG_ASSIN = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Globoplay', 'YouTube Premium', 'iCloud'];
 const SUGESTOES = ['IPTU','Revisão do carro','Troca de pneus','Material escolar','Presentes de fim de ano','Anuidade do cartão'];
@@ -132,7 +140,7 @@ function estadoInicial(){
   return {
     v:1, dados:DADOS_ATUAL, mesRef:mesHoje(), salario:0, margem:10,
     perfil:{ nome:'', criadoEm:hojeISO() },
-    contas:[], cartao:{ limite:null, itens:[] }, anuais:[], porquinhos:[],
+    contas:[], cartao:{ limite:null, itens:[] }, anuais:[], porquinhos:[], taxas:{ cdi:null, ipca:null },
     besteira:{ teto:0, gastos:[] }, historico:[], quitadas:[],
     fgts:{ ativo:false, saldo:0, bruto:0, aliquota:8, tr:FGTS_TR_PADRAO, decimo:true, ferias:null }
   };
@@ -149,7 +157,8 @@ function normalizar(o){
   const okData = function(v){ return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
   const txt = function(v, max){ return String(v == null ? '' : v).replace(/\p{Cc}/gu, ' ').slice(0, max || 120); };
   const ref = okMes(o.mesRef) ? o.mesRef : mesHoje();
-  const c = objeto(o.cartao) ? o.cartao : {}, b = objeto(o.besteira) ? o.besteira : {}, f = objeto(o.fgts) ? o.fgts : {};
+  const c = objeto(o.cartao) ? o.cartao : {}, b = objeto(o.besteira) ? o.besteira : {}, f = objeto(o.fgts) ? o.fgts : {}, t = objeto(o.taxas) ? o.taxas : {};
+  const taxaRef = function(v){ return n(v) > 0 && v < 100 ? v : null; };
   return {
     v:1, dados:n(o.dados) || 1, mesRef:ref,
     perfil:{ nome:txt((objeto(o.perfil) ? o.perfil : {}).nome, 60).trim(), criadoEm:okData((objeto(o.perfil) ? o.perfil : {}).criadoEm) },
@@ -161,8 +170,10 @@ function normalizar(o){
     porquinhos:arr(o.porquinhos, 200).map((x) => {
       const antigoPrazo = x.modo === 'prazo' && !okMes(x.ate);
       const ate = okMes(x.ate) ? x.ate : (antigoPrazo && parc(x.meses) ? somarMes(ref, parc(x.meses) - 1) : null);
-      return { id:okId(x.id), nome:txt(x.nome), meta:n(x.meta) || 0, guardado:n(x.guardado) || 0, ate, mensal:antigoPrazo ? null : n(x.mensal), exemplo:!!x.exemplo };
+      return { id:okId(x.id), nome:txt(x.nome), meta:n(x.meta) || 0, guardado:n(x.guardado) || 0, ate, mensal:antigoPrazo ? null : n(x.mensal), exemplo:!!x.exemplo,
+        onde:txt(x.onde, 40).trim(), aplicacao:Object.prototype.hasOwnProperty.call(APLICACOES, x.aplicacao) ? x.aplicacao : '', taxa:n(x.taxa) > 0 && x.taxa < 1000 ? x.taxa : null };
     }),
+    taxas:{ cdi:taxaRef(t.cdi), ipca:taxaRef(t.ipca) },
     besteira:{ teto:n(b.teto) || 0, gastos:arr(b.gastos, 5000).map((x) => { return { id:okId(x.id), data:okData(x.data), desc:txt(x.desc, 200), cat:chaveDe(x.cat, CAT_BESTEIRA), valor:n(x.valor) || 0, mes:okMes(x.mes) ? x.mes : ref, exemplo:!!x.exemplo }; }) },
     historico:arr(o.historico, 600).filter((h) => { return okMes(h.mes); }).map((h) => {
       return { mes:h.mes, salario:n(h.salario) || 0, obrigatorio:n(h.obrigatorio) || 0, cartao:n(h.cartao) || 0, anuais:n(h.anuais) || 0, porquinhos:n(h.porquinhos) || 0, teto:n(h.teto) || 0, besteira:n(h.besteira) || 0, livre:n(h.livre) || 0 };
@@ -202,6 +213,21 @@ function aporteAnual(a, ref){
   return Math.min(falta, ceil2(falta / mesesAteVencer(a.mes, ref)));
 }
 function descontoAnual(a, ref){ return a.desconta === false ? 0 : aporteAnual(a, ref); }
+function rendimentoPorquinho(p, taxas, tr){
+  const ap = APLICACOES[p.aplicacao];
+  if (!ap || ap.tipo === 'nada') return null;
+  let mensal;
+  if (ap.tipo === 'poupanca') {
+    const selic = taxas.cdi ? taxas.cdi + 0.1 : null;
+    mensal = (selic && selic <= 8.5 ? Math.pow(1 + selic * 0.7 / 100, 1 / 12) : 1.005) * (1 + (tr || 0) / 100) - 1;
+  } else {
+    if (!p.taxa || (ap.tipo === 'cdi' && !taxas.cdi) || (ap.tipo === 'ipca' && !taxas.ipca)) return { falta:ap.tipo === 'cdi' && p.taxa ? 'cdi' : ap.tipo === 'ipca' && p.taxa ? 'ipca' : 'taxa' };
+    const anual = ap.tipo === 'cdi' ? p.taxa / 100 * taxas.cdi / 100 : ap.tipo === 'ipca' ? (1 + taxas.ipca / 100) * (1 + p.taxa / 100) - 1 : p.taxa / 100;
+    mensal = Math.pow(1 + anual, 1 / 12) - 1;
+  }
+  const g = p.guardado || 0;
+  return { mensal, anual:Math.pow(1 + mensal, 12) - 1, mes:r2(g * mensal), ano:r2(g * (Math.pow(1 + mensal, 12) - 1)), isento:Boolean(ap.isento) };
+}
 function faltaPorquinho(p){ return Math.max(0, r2((p.meta || 0) - (p.guardado || 0))); }
 function mesesAte(ate, ref){ const d = (+ate.slice(0, 4) - +ref.slice(0, 4)) * 12 + (+ate.slice(5, 7) - +ref.slice(5, 7)) + 1; return Math.max(1, d); }
 function necessarioPorquinho(p, ref){ const f = faltaPorquinho(p); if (!p.meta || !f || !p.ate) return null; return Math.min(f, ceil2(f / mesesAte(p.ate, ref))); }
@@ -745,13 +771,13 @@ function miniColsHTML(itens, cls){
 const valorHTML = function(v){ return '<span class="moeda">R$</span>' + (v < 0 ? '−' : '') + num(Math.abs(v)); };
 
 function valorGlobal(g){
-  return { nome:S.perfil.nome, salario:S.salario, margem:S.margem, teto:S.besteira.teto, limite:S.cartao.limite, fechamento:S.cartao.fechamento,
+  return { nome:S.perfil.nome, salario:S.salario, margem:S.margem, teto:S.besteira.teto, limite:S.cartao.limite, fechamento:S.cartao.fechamento, cdi:S.taxas.cdi, ipca:S.taxas.ipca,
     fgAtivo:S.fgts.ativo, fgSaldo:S.fgts.saldo, fgBruto:S.fgts.bruto, fgAliq:S.fgts.aliquota, fgTR:S.fgts.tr, fg13:S.fgts.decimo, fgFerias:S.fgts.ferias }[g];
 }
 function textoGlobal(el){
   const v = valorGlobal(el.dataset.g), t = el.dataset.t;
   if (t === 'pct') return fUm.format(v || 0);
-  if (t === 'taxa') return fTaxa.format(v || 0);
+  if (t === 'taxa') return v == null ? '' : fTaxa.format(v);
   if (t === 'money') return numCampo(v);
   return v == null ? '' : String(v);
 }
@@ -941,7 +967,35 @@ function porqHTML(p){
       '<label class="campo-rot"><span class="lbl">Já guardei</span><span class="cx boxed num"><span>R$</span><input type="text" data-f="guardado" data-t="money" inputmode="decimal" value="' + numCampo(p.guardado) + '" placeholder="0,00"></span></label>' +
       '<label class="campo-rot"><span class="lbl">Até quando</span><span class="cx boxed"><select data-f="ate" data-t="ate">' + optsAte(p.ate) + '</select></span></label>' +
       '<label class="campo-rot"><span class="lbl">Guardo por mês</span><span class="cx boxed num"><span>R$</span><input type="text" data-f="mensal" data-t="money" inputmode="decimal" value="' + numCampo(p.mensal) + '" placeholder="' + (p.ate && p.meta ? 'automático' : '0,00') + '"></span></label>' +
-    '</div><div class="porq-res" data-info></div></article>';
+    '</div>' + ondeHTML(p) + '<div class="porq-res" data-info></div></article>';
+}
+function ondeHTML(p){
+  const tipo = APLICACOES[p.aplicacao] ? APLICACOES[p.aplicacao].tipo : '', un = TAXA_UNIDADE[tipo];
+  return '<div class="porq-campos porq-onde">' +
+    '<label class="campo-rot"><span class="lbl">Onde está</span><span class="cx boxed"><input type="text" data-f="onde" maxlength="40" value="' + esc(p.onde) + '" placeholder="Banco ou corretora"></span></label>' +
+    '<label class="campo-rot"><span class="lbl">Aplicação</span><span class="cx boxed"><select data-f="aplicacao">' + optsAplicacao(p.aplicacao) + '</select></span></label>' +
+    (un ? '<label class="campo-rot"><span class="lbl">' + un[0] + '</span><span class="cx boxed num"><input type="text" data-f="taxa" data-t="taxa" inputmode="decimal" value="' + (p.taxa ? fTaxa.format(p.taxa) : '') + '" placeholder="' + (tipo === 'cdi' ? '100' : '0,00') + '"><span class="suf">' + un[1] + '</span></span></label>' : '') +
+    '</div>';
+}
+function optsAplicacao(sel){
+  return '<option value=""' + (!sel ? ' selected' : '') + '>Não informado</option>' +
+    Object.keys(APLICACOES).map((k) => { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + APLICACOES[k].rotulo + '</option>'; }).join('');
+}
+function aplicacaoTexto(p){
+  const ap = APLICACOES[p.aplicacao];
+  if (!ap) return '';
+  if (!p.taxa || !TAXA_UNIDADE[ap.tipo]) return ap.rotulo;
+  return ap.rotulo + (ap.tipo === 'ipca' ? ' (IPCA + ' + fTaxa.format(p.taxa) + '% ao ano)' : ' ' + fTaxa.format(p.taxa) + TAXA_UNIDADE[ap.tipo][1]);
+}
+function rendeHTML(p){
+  const ap = APLICACOES[p.aplicacao], onde = [p.onde ? esc(p.onde) : '', aplicacaoTexto(p)].filter(Boolean).join(' · ');
+  if (!onde) return '';
+  const r = ap ? rendimentoPorquinho(p, S.taxas, S.fgts.tr) : null, ref = { cdi:'o CDI', ipca:'o IPCA' };
+  let txt = '';
+  if (ap && !r) txt = 'Não rende.';
+  else if (r && r.falta) txt = r.falta === 'taxa' ? 'Informe a taxa para ver quanto rende.' : 'Informe ' + ref[r.falta] + ' em "Taxas de referência" para ver quanto rende.';
+  else if (r) txt = 'Rende cerca de ' + fUm.format(r.anual * 100) + '% ao ano' + (p.guardado ? ': <b>' + brl(r.mes) + ' por mês</b> e ' + brl(r.ano) + ' em 12 meses' : '') + (r.isento ? ', isento de IR.' : ', antes do IR.');
+  return '<div class="porq-rende"><span class="lbl">Onde está guardado</span><p>' + onde + '</p>' + (txt ? '<p class="hint">' + txt + '</p>' : '') + '</div>';
 }
 
 function infoParcela(x){ return x.parcelas ? 'última em ' + rotuloMes(somarMes(S.mesRef, x.parcelas - 1)) + ' · falta ' + brl(x.valor * x.parcelas) : ''; }
@@ -989,7 +1043,7 @@ function infoPorquinho(p){
     : pill('neutro', 'Sem data e sem valor por mês');
   return topo + '<div class="cenarios"><span class="lbl">Estimativa para chegar antes</span><ul>' + cenarios + '</ul></div>' + progresso;
 }
-const INFO = { contas(c){ return c.parcelas ? infoParcela(c) : (c.categoria === 'assinaturas' && c.valor ? brl(c.valor * 12) + ' por ano' : ''); }, cartao(i){ return i.parcelas ? infoParcela(i) : 'cobrança todo mês'; }, anuais:infoAnual, porquinhos:infoPorquinho };
+const INFO = { contas(c){ return c.parcelas ? infoParcela(c) : (c.categoria === 'assinaturas' && c.valor ? brl(c.valor * 12) + ' por ano' : ''); }, cartao(i){ return i.parcelas ? infoParcela(i) : 'cobrança todo mês'; }, anuais:infoAnual, porquinhos(p){ return infoPorquinho(p) + rendeHTML(p); } };
 function getLista(nome){ return nome === 'contas' ? S.contas : nome === 'cartao' ? S.cartao.itens : nome === 'anuais' ? S.anuais : nome === 'porquinhos' ? S.porquinhos : nome === 'besteira' ? S.besteira.gastos : []; }
 function acharItem(linha){ return getLista(linha.dataset.lista).filter((x) => { return x.id === linha.dataset.id; })[0]; }
 function atualizarInfos(raiz){
@@ -1064,6 +1118,8 @@ function renderPorquinhos(rebuild){
   if (rebuild) el.innerHTML = S.porquinhos.length ? S.porquinhos.map(porqHTML).join('') : vazioTostao('Nenhum porquinho ainda. Diga quanto quer juntar e até quando, que eu calculo o resto.', 'acenando');
   atualizarInfos(el);
   contar('#pqTotal', R.porquinhos);
+  const tx = S.taxas;
+  $('#taxasResumo').textContent = tx.cdi || tx.ipca ? [tx.cdi ? 'CDI ' + fTaxa.format(tx.cdi) + '%' : '', tx.ipca ? 'IPCA ' + fTaxa.format(tx.ipca) + '%' : ''].filter(Boolean).join(' · ') : 'preencha';
   $('#capacidade').innerHTML = capacidadeHTML(R);
   $('#capResumo').textContent = brl(R.guardavel);
 }
@@ -1184,7 +1240,8 @@ function relatorioHTML(){
       parc ? a.parcelas + '× de ' + brl(r2((a.valor || 0) / a.parcelas)) : 'à vista', parc ? '—' : brl(a.reservado), !a.valor || !a.mes ? '—' : a.desconta === false ? brl(0) + ' <small class="muted">fora do saldo</small>' : brl(aporteAnual(a, ref))]; }),
     ['Total', '', '', '', '', brl(r.anuais)]) : vazio('Nenhum gasto anual.'), brl(r.anuais) + ' este mês');
 
-  h += sec('porquinhos', 'Porquinhos', S.porquinhos.length ? tabela([{ t:'Objetivo' }, { t:'Meta', n:1 }, { t:'Guardado', n:1 }, { t:'Progresso', n:1 }, { t:'Por mês', n:1 }, { t:'Até', n:1 }, { t:'Situação' }],
+  const rendeMes = function(p){ const x = rendimentoPorquinho(p, S.taxas, S.fgts.tr); return x && !x.falta ? x.mes : null; };
+  h += sec('porquinhos', 'Porquinhos', S.porquinhos.length ? tabela([{ t:'Objetivo' }, { t:'Meta', n:1 }, { t:'Guardado', n:1 }, { t:'Rende por mês', n:1 }, { t:'Progresso', n:1 }, { t:'Por mês', n:1 }, { t:'Até', n:1 }, { t:'Situação' }],
     S.porquinhos.map((p) => {
       const prog = p.meta ? Math.min(1, (p.guardado || 0) / p.meta) : 0, nec = necessarioPorquinho(p, ref), m = mesesPorquinho(p, ref);
       let sit;
@@ -1193,9 +1250,10 @@ function relatorioHTML(){
       else if (nec && p.mensal > 0 && p.mensal + 0.005 < nec) sit = 'não chega a tempo: precisa de ' + brl(nec) + ' por mês';
       else if (isFinite(m)) sit = 'chega em ' + rotuloMes(somarMes(ref, m - 1));
       else sit = '—';
-      return [nome(p) + (p.exemplo ? ' <span class="tag-ex">exemplo</span>' : ''), p.meta ? brl(p.meta) : 'sem meta', brl(p.guardado),
+      const onde = [p.onde ? esc(p.onde) : '', aplicacaoTexto(p)].filter(Boolean).join(' · '), rm = rendeMes(p);
+      return [nome(p) + (p.exemplo ? ' <span class="tag-ex">exemplo</span>' : '') + (onde ? '<br><small class="muted">' + onde + '</small>' : ''), p.meta ? brl(p.meta) : 'sem meta', brl(p.guardado), rm == null ? '—' : brl(rm),
         p.meta ? '<span class="rel-prog"><span style="width:' + (prog * 100) + '%"></span></span>' + pct(prog) : '—', brl(aportePorquinho(p, ref)), p.ate ? rotuloMes(p.ate) : 'sem data', sit];
-    }), ['Total', soma(S.porquinhos.map((p) => { return p.meta; })) ? brl(soma(S.porquinhos.map((p) => { return p.meta; }))) : '—', brl(soma(S.porquinhos.map((p) => { return p.guardado; }))), '', brl(r.porquinhos), '', '']) : vazio('Nenhum porquinho.'), brl(r.porquinhos) + ' por mês');
+    }), ['Total', soma(S.porquinhos.map((p) => { return p.meta; })) ? brl(soma(S.porquinhos.map((p) => { return p.meta; }))) : '—', brl(soma(S.porquinhos.map((p) => { return p.guardado; }))), brl(soma(S.porquinhos.map((p) => { return rendeMes(p) || 0; }))), '', brl(r.porquinhos), '', '']) : vazio('Nenhum porquinho.'), brl(r.porquinhos) + ' por mês');
 
   const doMes = S.besteira.gastos.filter((g) => { return g.mes === ref; }), porCat = {};
   doMes.forEach((g) => { porCat[g.cat] = (porCat[g.cat] || 0) + g.valor; });
@@ -1656,6 +1714,7 @@ function setGlobal(g, v){
   else if (g === 'teto') S.besteira.teto = v || 0;
   else if (g === 'limite') S.cartao.limite = v;
   else if (g === 'fechamento') S.cartao.fechamento = v >= 1 && v <= 31 ? v : null;
+  else if (g === 'cdi' || g === 'ipca') S.taxas[g] = v > 0 && v < 100 ? v : null;
   else if (g === 'fgAtivo') S.fgts.ativo = Boolean(v);
   else if (g === 'fgSaldo') S.fgts.saldo = v || 0;
   else if (g === 'fgBruto') S.fgts.bruto = v || 0;
@@ -1685,7 +1744,7 @@ document.addEventListener('change', (e) => {
   else if (t === 'int') { el.value = lerInteiro(el.value) || ''; }
   else if ((t === 'pct' || t === 'taxa') && el.dataset.g) { el.value = textoGlobal(el); }
   if (el.dataset && el.dataset.f === 'categoria') { render(true); return; }
-  if (el.dataset && (el.dataset.f === 'ate' || (el.dataset.f === 'parcelas' && el.closest('[data-lista="anuais"]')))) { render(true); return; }
+  if (el.dataset && (el.dataset.f === 'ate' || el.dataset.f === 'aplicacao' || (el.dataset.f === 'parcelas' && el.closest('[data-lista="anuais"]')))) { render(true); return; }
   if (el.dataset && (el.dataset.f === 'atual' || el.dataset.f === 'total')) {
     const ln = el.closest('[data-lista]'), it = ln && acharItem(ln);
     if (it) { ln.querySelector('[data-f="atual"]').value = parcelaAtual(it) || ''; ln.querySelector('[data-f="total"]').value = it.total || ''; }
