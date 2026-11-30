@@ -309,6 +309,23 @@ test('taxas do Banco Central: só aceita a resposta no formato da série', () =>
   assert.deepEqual({ ...n.taxas }, { cdi: 13.65, ipca: null, cdiEm: '', ipcaEm: '', buscadoEm: '2026-11-30' });
 });
 
+test('fechar o mês pode somar o rendimento estimado de cada porquinho', () => {
+  const sem = pg.avancarMes(exemplo(), true);
+  assert.equal(sem.estado.porquinhos[0].guardado, 800);
+  assert.equal(sem.rendeu, 0);
+  const com = pg.avancarMes(exemplo(), true, true);
+  assert.equal(com.rendeu, 7.04);
+  assert.equal(com.estado.porquinhos[0].guardado, 807.04);
+  assert.equal(com.estado.porquinhos[1].guardado, 150);
+  const s = exemplo();
+  s.porquinhos[0].guardado = 2995;
+  s.porquinhos[0].mensal = 1;
+  const meta = pg.avancarMes(s, false, true);
+  assert.ok(meta.eventos.some((e) => e.tipo === 'meta' && e.nome === 'Viagem'));
+  s.taxas.cdi = null;
+  assert.equal(pg.avancarMes(s, true, true).rendeu, 0);
+});
+
 test('nome do perfil perde espaços e caracteres de controle', () => {
   assert.equal(pg.normalizar({ salario: 1, contas: [], perfil: { nome: '  <b>Ana</b>\u0000 ' } }).perfil.nome, '<b>Ana</b>');
 });
