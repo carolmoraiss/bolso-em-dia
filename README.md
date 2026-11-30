@@ -90,9 +90,10 @@ A página roda como app da Web no Google Apps Script, com acesso **Somente eu**,
 Precisa de Node.js e Python 3.
 
 1. Ligue a **API do Google Apps Script** em <https://script.google.com/home/usersettings>.
-2. Entre com a sua conta Google (o navegador vai abrir):
+2. Entre com a sua conta Google (o navegador vai abrir). O `npm ci` instala o `clasp` com todas as dependências travadas em `ferramentas/clasp/package-lock.json`:
    ```bash
-   npx --yes @google/clasp@3.4.1 login
+   npm ci --prefix ferramentas/clasp
+   ferramentas/clasp/node_modules/.bin/clasp login
    ```
 3. Rode o instalador. Ele cria a planilha, envia o código, publica o app e mostra o link:
    ```bash
@@ -100,7 +101,7 @@ Precisa de Node.js e Python 3.
    ```
 4. Abra o link. Na primeira vez, o Google pede autorização: **Revisar permissões › sua conta › Avançado › Acessar Bolso em Dia › Permitir**.
 
-Para publicar uma versão nova mantendo o mesmo link, rode `./atualizar.sh`.
+Para publicar uma versão nova mantendo o mesmo link, rode `./atualizar.sh`. Se você guardou mais de uma conta no `clasp` (`clasp login --user nome`), escolha qual usar com `CLASP_USUARIO=nome ./atualizar.sh`.
 
 #### Instalação pelo navegador
 
@@ -152,10 +153,10 @@ Antes de substituir qualquer coisa, a importação mostra o que existe em cada l
 - **Acesso restrito**: o app é publicado com acesso **Somente eu**, e só a sua conta Google abre o link. O manifesto limita o script a duas permissões: suas planilhas e o seu e-mail, usado para mostrar a conta vinculada.
 - **Validação na entrada**: tudo o que chega de fora (planilha, backup importado, armazenamento do navegador) passa por uma única função de validação antes de aparecer na tela. Ela aceita só campos conhecidos, números finitos, textos curtos sem caracteres de controle e datas e códigos em formato fixo. Textos livres são escapados antes de virar HTML. Isso impede que um backup adulterado, ou alguém com acesso à planilha, rode código na página.
 - **Sem injeção de fórmula**: textos que começam com `=`, `+`, `-` ou `@` são gravados na planilha como texto, nunca como fórmula. Isso impede, por exemplo, uma fórmula que mande os dados da planilha para outro site.
-- **Limites no servidor**: envios grandes demais ou fora do formato são recusados, e a gravação usa trava para dois aparelhos não escreverem ao mesmo tempo.
-- **Backup com senha**: **⋯ › Exportar backup** oferece proteger o arquivo com senha, usando AES-256-GCM e chave derivada com PBKDF2-SHA256 em 310 mil iterações. Sem a senha o arquivo é ilegível, e se ele for alterado a importação é recusada.
+- **Limites no servidor**: envios grandes demais ou fora do formato são recusados. A leitura e a gravação usam a mesma trava, então um aparelho nunca lê a planilha no meio da gravação de outro.
+- **Backup com senha**: **⋯ › Exportar backup** oferece proteger o arquivo com senha, usando AES-256-GCM e chave derivada com PBKDF2-SHA256 em 600 mil iterações (a recomendação atual da OWASP). Sem a senha o arquivo é ilegível, e se ele for alterado a importação é recusada.
 - **Página isolada**: a versão do link e do arquivo traz uma Content Security Policy que impede a página de carregar ou enviar qualquer coisa para outros sites, com exceção das fontes do Google e da consulta mensal do CDI e do IPCA na API pública do Banco Central (`api.bcb.gov.br`). Essa consulta não leva nenhum dado seu; o Banco Central vê só o endereço IP, uma vez por mês. Nenhum endereço é enviado junto (referrer desligado). Ela também se recusa a aparecer dentro de outro site, o que impede alguém de esconder a página atrás de botões falsos (clickjacking).
-- **Publicação verificada**: o GitHub Pages só recebe uma versão nova depois que lint, testes e `npm audit` passam. As actions do GitHub ficam fixadas pelo SHA do commit, e não por uma tag que poderia ser trocada.
+- **Publicação verificada**: todo pull request para `develop`, `release` e `main` roda lint, testes e `npm audit`, e o GitHub Pages só recebe uma versão nova depois que eles passam. As actions do GitHub ficam fixadas pelo SHA do commit, e não por uma tag que poderia ser trocada. O npm não roda scripts de instalação de pacotes (`ignore-scripts`), e o Dependabot espera 7 dias antes de sugerir uma versão nova.
 - **Nenhuma biblioteca de terceiros** dentro da página ou do servidor. As ferramentas de desenvolvimento ficam com versão exata no `package.json`, e o `npm audit` não aponta nenhuma falha.
 - **Computador emprestado**: **⋯ › Apagar dados deste aparelho** remove a cópia do navegador. No modo Google, os dados continuam na planilha.
 
@@ -164,9 +165,9 @@ Antes de substituir qualquer coisa, a importação mostra o que existe em cada l
 - Mantenha **Quem pode acessar** em **Somente eu**.
 - Não compartilhe a planilha: quem tiver acesso a ela vê tudo.
 - Prefira o backup **com senha**, principalmente se for mandar o arquivo por mensagem ou e-mail.
-- O `clasp` guarda uma chave de acesso em `~/.clasprc.json` (os scripts deixam esse arquivo legível só pelo seu usuário). Se não for atualizar a página por um tempo, rode `npx --yes @google/clasp@3.4.1 logout` ou revogue o acesso em <https://myaccount.google.com/permissions>.
+- O `clasp` guarda uma chave de acesso em `~/.clasprc.json` (os scripts deixam esse arquivo legível só pelo seu usuário). Se não for atualizar a página por um tempo, rode `ferramentas/clasp/node_modules/.bin/clasp logout` ou revogue o acesso em <https://myaccount.google.com/permissions>.
 - **Para quem mantém o projeto**: todas as páginas publicadas em `carolmoraiss.github.io` dividem o mesmo armazenamento do navegador. Qualquer outro projeto publicado no GitHub Pages dessa conta conseguiria ler os dados que o Bolso em Dia guarda nos navegadores dos visitantes. Não publique no Pages dessa conta código que não foi revisado. Para isolar de vez, use um domínio próprio.
-- O `clasp` 3.4.1, a versão mais recente, tem 8 alertas do `npm audit` (6 moderados e 2 altos) em dependências internas como `zod`, `minimatch` e `glob`. São falhas de travamento por excesso de dados locais, e a única correção disponível quebra o próprio `clasp`. Ele só roda na sua máquina na hora de instalar ou atualizar. Se preferir não usar nenhuma dependência, faça a instalação pelo navegador.
+- O `clasp` 3.4.1, a versão mais recente, tem 8 alertas do `npm audit` (6 moderados e 2 altos) em dependências internas como `zod`, `minimatch` e `glob`. São falhas de travamento por excesso de dados locais, e a única correção disponível quebra o próprio `clasp`. Ele só roda na sua máquina na hora de instalar ou atualizar, sempre com a mesma árvore de 296 pacotes travada no lockfile e conferida por hash, e fica fora do `npm audit` do projeto. Se preferir não usar nenhuma dependência, faça a instalação pelo navegador.
 
 ## Desenvolvimento
 

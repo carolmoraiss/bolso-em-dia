@@ -14,6 +14,7 @@ const APLICACOES = {
   outros:{ rotulo:'Outro', tipo:'pre' }
 };
 const BCB_SERIES = { cdi:4389, ipca:13522 };
+function linkPlanilha(u){ return typeof u === 'string' && /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,}(\/[\w\-./?=&#%]*)?$/.test(u) ? u : ''; }
 function urlBcb(serie){ return 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + serie + '/dados/ultimos/1?formato=json'; }
 function lerTaxaBcb(json){
   const x = Array.isArray(json) && json.length === 1 && json[0] && typeof json[0] === 'object' ? json[0] : null;
@@ -1647,7 +1648,7 @@ function buscarNuvem(inicial){
     .carregarDados();
 }
 function receberNuvem(res, inicial){
-  sync.url = res.planilhaUrl || sync.url; mostrarLinkPlanilha();
+  sync.url = linkPlanilha(res.planilhaUrl) || sync.url; mostrarLinkPlanilha();
   if (res.conta) { sync.conta = res.conta; const c = $('#menuConta'); c.textContent = `Conectado como ${res.conta}`; c.hidden = false; renderPerfil(); }
   sync.pronto = true;
   if (res.vazio) {
@@ -1688,7 +1689,7 @@ function enviar(){
     .withSuccessHandler((res) => {
       sync.emVoo = false;
       if (res && res.conflito) { sync.pendente = true; resolverConflito(res); return; }
-      sync.versao = res.versao; guardarVersao(); sync.url = res.planilhaUrl || sync.url; mostrarLinkPlanilha();
+      sync.versao = res.versao; guardarVersao(); sync.url = linkPlanilha(res.planilhaUrl) || sync.url; mostrarLinkPlanilha();
       if (sync.pendente) enviar();
       else { guardarPendente(false); statusNuvem('ok', 'Salvo no Google às ' + horaAgora()); }
     })
@@ -1743,7 +1744,7 @@ document.addEventListener('click', (e) => {
 
 const CRIPTO_OK = !!(window.crypto && window.crypto.subtle && window.TextEncoder && window.isSecureContext !== false);
 const FORMATO_CIFRADO = 'bolso-em-dia-cifrado';
-const ITER_PADRAO = 310000;
+const ITER_PADRAO = 600000;
 function paraB64(buf){ const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
 function deB64(t){ const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
 function chaveDaSenha(senha, sal, iter){
