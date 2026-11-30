@@ -125,7 +125,7 @@ A página do link e o arquivo guardam os dados no navegador. A versão do Google
 - **Do Google para o aparelho:** na versão do Google, escolha **Neste aparelho**. A página baixa um arquivo e abre a versão sem conta, onde você toca em **Tenho um backup**.
 - **Quem já usa pelo Google** e abre o link pela primeira vez pode tocar em **Já uso o Bolso em Dia pelo Google**, na tela de boas-vindas.
 
-Antes de substituir qualquer coisa, a importação mostra o que existe em cada lado (salário, quantidade de contas, compras no cartão, porquinhos e mês de referência) e pergunta qual manter. Logo depois, ainda dá para desfazer. O arquivo baixado não tem senha, então apague-o depois de importar.
+Antes de substituir qualquer coisa, a importação mostra o que existe em cada lado (salário, quantidade de contas, compras no cartão, porquinhos e mês de referência) e pergunta qual manter. Logo depois, ainda dá para desfazer. O arquivo baixado sai protegido com senha, e você digita a mesma senha ao importar. Dá para escolher baixar sem senha; nesse caso, apague o arquivo depois de importar.
 
 ## Como os dados são salvos no Google
 

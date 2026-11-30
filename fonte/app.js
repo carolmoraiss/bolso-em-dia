@@ -962,6 +962,7 @@ function renderResumo(){
   sincronizarGlobais();
   mov.numero($('#heroLivre'), r.livre, (el, v) => { el.innerHTML = valorHTML(v); });
   const estado = $('#heroStatus');
+  $('.hero-card').dataset.estado = r.status;
   if (estado.dataset.estado !== r.status) {
     estado.innerHTML = pill(r.status, STATUS[r.status].rotulo);
     if (estado.dataset.estado) mov.saltar(estado.firstElementChild);
@@ -1521,8 +1522,8 @@ function esconderTip(){
 function ativarBarra(i){ $$('.g-bar.ativo').forEach((b) => { b.classList.remove('ativo'); }); const b = $('#grafProj .g-bar[data-i="' + i + '"]'); if (b) b.classList.add('ativo'); }
 
 let timerToast = null, seqToast = 0;
-function toast(msg, acao, onAcao){
-  const t = $('#toast'), duracao = acao ? 7000 : 2800, id = ++seqToast, jaVisivel = !t.hidden;
+function toast(msg, acao, onAcao, ms){
+  const t = $('#toast'), duracao = ms || (acao ? 7000 : 2800), id = ++seqToast, jaVisivel = !t.hidden;
   t.getAnimations().forEach((a) => a.cancel());
   t.innerHTML = `<span>${esc(msg)}</span>${acao ? `<button type="button">${esc(acao)}</button>` : ''}<span class="toast-tempo" style="animation-duration:${duracao}ms"></span>`;
   t.hidden = false;
@@ -1783,17 +1784,23 @@ $('#formSenha').addEventListener('submit', (e) => {
 });
 
 function marcarBackup(){ PREFS.ultimoBackup = hojeISO(); salvarPrefs(); renderDica(); }
-function exportarBackup(){
-  const json = JSON.stringify(S, null, 2), nome = 'bolso-em-dia-backup-' + hojeISO();
-  if (!CRIPTO_OK) { baixar(nome + '.json', json, 'application/json'); marcarBackup(); toast('Backup baixado sem senha (este navegador não oferece criptografia). Guarde em lugar seguro.'); return; }
-  pedirSenha({ titulo:'Proteger o backup com senha', texto:'O arquivo tem seu salário, suas dívidas e seus gastos. Com senha, ele só abre para quem souber a senha. Anote a senha: sem ela, não dá para recuperar o backup.',
-    confirmar:true, ok:'Baixar protegido', alt:'Baixar sem senha' }).then((r) => {
-    if (!r) return;
-    if (r.acao === 'alt') { baixar(nome + '.json', json, 'application/json'); marcarBackup(); toast('Backup baixado sem senha. Guarde em lugar seguro.'); return; }
-    cifrar(json, r.senha)
-      .then((c) => { baixar(nome + '-protegido.json', c, 'application/json'); marcarBackup(); toast('Backup protegido baixado.'); })
-      .catch(() => { toast('Não consegui proteger o backup neste navegador.'); });
+function baixarDados(nome, titulo, texto){
+  const json = JSON.stringify(S, null, 2);
+  const semSenha = function(){ baixar(nome + '.json', json, 'application/json'); marcarBackup(); return 'aberto'; };
+  if (!CRIPTO_OK) {
+    return confirmar('Baixar sem senha?', 'Este navegador não consegue proteger o arquivo com senha. Ele vai sair legível para quem o abrir: guarde em lugar seguro e apague depois de usar.', 'Baixar sem senha', 'Cancelar')
+      .then((ok) => { return ok ? semSenha() : null; });
+  }
+  return pedirSenha({ titulo, texto, confirmar:true, ok:'Baixar protegido', alt:'Baixar sem senha' }).then((r) => {
+    if (!r) return null;
+    if (r.acao === 'alt') return semSenha();
+    return cifrar(json, r.senha).then((c) => { baixar(nome + '-protegido.json', c, 'application/json'); marcarBackup(); return 'protegido'; });
   });
+}
+function exportarBackup(){
+  baixarDados('bolso-em-dia-backup-' + hojeISO(), 'Proteger o backup com senha', 'O arquivo tem seu salário, suas dívidas e seus gastos. Com senha, ele só abre para quem souber a senha. Anote a senha: sem ela, não dá para recuperar o backup.')
+    .then((x) => { if (x) toast(x === 'protegido' ? 'Backup protegido baixado.' : 'Backup baixado sem senha. Guarde em lugar seguro.'); })
+    .catch(() => { toast('Não consegui proteger o backup neste navegador.'); });
 }
 function importarArquivo(f){
   if (f.size > 5 * 1024 * 1024) { toast('Esse arquivo é grande demais para ser um backup do Bolso em Dia.'); return; }
@@ -1850,8 +1857,8 @@ function atualizarOnde(){
   const link = NUVEM ? SITE_LOCAL : linkGoogle($('#ondeLink').value);
   $('#ondeGoogle').hidden = NUVEM || !google;
   $('#ondeLevarRot').hidden = !mudar || !temDados(S);
-  $('#ondeLevarTxt').textContent = NUVEM ? 'Levar os dados da planilha. Eu baixo um arquivo e, na outra versão, você toca em Tenho um backup.'
-    : 'Levar os dados deste aparelho. Eu baixo um arquivo e, no Google, você usa ⋯ › Importar backup.';
+  $('#ondeLevarTxt').textContent = NUVEM ? 'Levar os dados da planilha. Eu baixo um arquivo protegido com senha e, na outra versão, você toca em Tenho um backup.'
+    : 'Levar os dados deste aparelho. Eu baixo um arquivo protegido com senha e, no Google, você usa ⋯ › Importar backup.';
   ir.hidden = !mudar; $('#ondeOk').hidden = mudar;
   ir.textContent = NUVEM ? 'Abrir a versão sem conta' : 'Abrir no Google';
   ir.href = link || '#';
@@ -2202,9 +2209,16 @@ $('#ondeIr').addEventListener('click', (e) => {
   if (!link) { e.preventDefault(); $('#ondeErro').textContent = 'Cole o link do seu Bolso em Dia no Google, aquele que termina em /exec.'; $('#ondeLink').focus(); return; }
   const levar = !$('#ondeLevarRot').hidden && $('#ondeLevar').checked;
   if (!NUVEM) { PREFS.google = link; PREFS.modo = 'google'; salvarPrefs(); renderAvisoOnde(); }
-  if (levar) { baixar(`bolso-em-dia-${NUVEM ? 'para-este-aparelho' : 'para-o-google'}-${hojeISO()}.json`, JSON.stringify(S, null, 2), 'application/json'); marcarBackup(); }
   $('#dlgOnde').close();
-  toast(levar ? `Baixei o arquivo com os seus dados. ${NUVEM ? 'Na página que abriu, toque em Tenho um backup' : 'No Google, use ⋯ › Importar backup'} e escolha esse arquivo. Depois, pode apagá-lo.` : 'Abri em outra aba.');
+  if (!levar) { toast('Abri em outra aba.'); return; }
+  e.preventDefault();
+  baixarDados(`bolso-em-dia-${NUVEM ? 'para-este-aparelho' : 'para-o-google'}-${hojeISO()}`, 'Proteger o arquivo com senha',
+    'O arquivo leva o seu salário, suas dívidas e seus gastos. Com senha, só abre para quem souber a senha, e você digita a mesma senha ao importar.').then((x) => {
+    if (!x) return;
+    const passo = NUVEM ? 'Na versão sem conta, toque em Tenho um backup' : 'No Google, use ⋯ › Importar backup';
+    toast(`Baixei o arquivo${x === 'protegido' ? ' protegido' : ' sem senha'}. ${passo} e escolha esse arquivo. Depois, apague-o.`,
+      NUVEM ? 'Abrir a versão sem conta' : 'Abrir no Google', () => { window.open(link, '_blank', 'noopener,noreferrer'); }, 20000);
+  }).catch(() => { toast('Não consegui proteger o arquivo neste navegador.'); });
 });
 $('#inTema').addEventListener('change', (e) => {
   tema = ['auto', 'light', 'dark'].includes(e.target.value) ? e.target.value : 'auto';
