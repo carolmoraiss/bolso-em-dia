@@ -1,0 +1,8 @@
+{
+  "name": "bolso-em-dia-clasp",
+  "private": true,
+  "description": "Só o clasp, com a árvore de dependências travada neste lockfile. Usado por instalar.sh e atualizar.sh.",
+  "devDependencies": {
+    "@google/clasp": "3.4.1"
+  }
+}

@@ -14,6 +14,7 @@ const APLICACOES = {
   outros:{ rotulo:'Outro', tipo:'pre' }
 };
 const BCB_SERIES = { cdi:4389, ipca:13522 };
+function linkPlanilha(u){ return typeof u === 'string' && /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,}(\/[\w\-./?=&#%]*)?$/.test(u) ? u : ''; }
 function urlBcb(serie){ return 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + serie + '/dados/ultimos/1?formato=json'; }
 function lerTaxaBcb(json){
   const x = Array.isArray(json) && json.length === 1 && json[0] && typeof json[0] === 'object' ? json[0] : null;
@@ -1108,6 +1109,7 @@ function porqHTML(p){
   return '<article class="porq" data-lista="porquinhos" data-id="' + p.id + '">' +
     '<div class="porq-topo"><span class="cx"><input type="text" data-f="nome" value="' + esc(p.nome) + '" placeholder="Para quê?" aria-label="Nome do porquinho"></span>' +
       (p.exemplo ? '<span class="tag-ex">exemplo</span>' : '') + botaoApagar(p.nome) + '</div>' +
+    '<div class="porq-barra" data-barra></div>' +
     '<div class="porq-campos">' +
       '<label class="campo-rot"><span class="lbl">Quanto preciso</span><span class="cx boxed num"><span>R$</span><input type="text" data-f="meta" data-t="money" inputmode="decimal" value="' + numCampo(p.meta) + '" placeholder="sem meta"></span></label>' +
       '<label class="campo-rot"><span class="lbl">Já guardei</span><span class="cx boxed num"><span>R$</span><input type="text" data-f="guardado" data-t="money" inputmode="decimal" value="' + numCampo(p.guardado) + '" placeholder="0,00"></span></label>' +
@@ -1164,30 +1166,34 @@ function valorAnualHTML(a, v, detalhe){
   if (a.desconta === false) return '<strong>' + brl(0) + '</strong><small> fora do saldo · seriam ' + brl(v) + (detalhe.startsWith('por ') ? ' ' : ' · ') + detalhe + '</small>';
   return '<strong>' + brl(v) + '</strong><small> ' + detalhe + '</small>';
 }
+function barraPorquinho(p){
+  if (!p.meta) return p.guardado ? '<div class="porq-prog"><span>Guardado até agora</span><span>' + brl(p.guardado) + '</span></div>' : '';
+  const prog = Math.min(1, (p.guardado || 0) / p.meta);
+  return medidorHTML('porq-' + p.id, prog * 100) + '<div class="porq-prog"><span>' + brl(p.guardado) + ' de ' + brl(p.meta) + '</span><span>' + pct(prog) + '</span></div>';
+}
 function infoPorquinho(p){
-  const ref = S.mesRef, f = faltaPorquinho(p), prog = p.meta > 0 ? Math.min(1, (p.guardado || 0) / p.meta) : 0;
-  const progresso = medidorHTML('porq-' + p.id, prog * 100) + '<div class="porq-prog"><span>' + brl(p.guardado) + ' de ' + brl(p.meta) + '</span><span>' + pct(prog) + '</span></div>';
+  const ref = S.mesRef, f = faltaPorquinho(p);
   const numero = function(v, txt){ return '<div class="porq-num"><strong>' + brl(v) + '</strong><span>' + txt + '</span></div>'; };
   if (!p.meta) {
     if (!(p.mensal > 0)) return pill('neutro', 'Diga quanto precisa ou quanto guardar por mês');
-    return numero(p.mensal, 'por mês · sem meta') + '<p class="hint">O valor vai se acumulando. Preencha "Quanto preciso" para ver quando chega lá.</p><div class="porq-prog"><span>Guardado até agora</span><span>' + brl(p.guardado) + '</span></div>';
+    return numero(p.mensal, 'por mês · sem meta') + '<p class="hint">O valor vai se acumulando. Preencha "Quanto preciso" para ver quando chega lá.</p>';
   }
-  if (!f) return pill('ok', 'Meta batida') + progresso;
+  if (!f) return pill('ok', 'Meta batida');
   if (p.ate) {
     const n = mesesAte(p.ate, ref), nec = necessarioPorquinho(p, ref), prazo = rotuloMes(p.ate) + ' · ' + n + (n === 1 ? ' mês' : ' meses');
-    if (!(p.mensal > 0)) return numero(nec, 'por mês até ' + prazo) + pill('ok', 'Calculado para chegar a tempo') + progresso;
+    if (!(p.mensal > 0)) return numero(nec, 'por mês até ' + prazo) + pill('ok', 'Calculado para chegar a tempo');
     if (p.mensal + 0.005 >= nec) return numero(p.mensal, 'por mês') + pill('ok', 'Chega a tempo, em ' + rotuloMes(somarMes(ref, mesesPorquinho(p, ref) - 1))) +
-      '<p class="hint">O mínimo seria ' + brl(nec) + ' por mês até ' + prazo + '.</p>' + progresso;
+      '<p class="hint">O mínimo seria ' + brl(nec) + ' por mês até ' + prazo + '.</p>';
     const junta = r2(Math.min(p.meta, (p.guardado || 0) + p.mensal * n));
     return numero(p.mensal, 'por mês') + pill('warn', p.ate < ref ? 'O prazo já passou' : 'Não chega a tempo') +
       '<p class="hint">Guardando ' + brl(p.mensal) + ' por mês, até ' + rotuloMes(p.ate) + ' você junta ' + brl(junta) + ' e faltam ' + brl(p.meta - junta) + '. Para chegar a tempo: <b>' + brl(nec) + ' por mês</b>.</p>' +
-      '<button type="button" class="btn btn-sm" data-usar="' + nec + '">Usar ' + brl(nec) + ' por mês</button>' + progresso;
+      '<button type="button" class="btn btn-sm" data-usar="' + nec + '">Usar ' + brl(nec) + ' por mês</button>';
   }
   const cenarios = [12, 24, 36].map((m) => { return '<li><span>Em ' + m + ' meses <small>(' + rotuloMes(somarMes(ref, m - 1)) + ')</small></span><b>' + brl(ceil2(f / m)) + ' por mês</b></li>'; }).join('');
   const mp = mesesPorquinho(p, ref);
   const topo = p.mensal > 0 ? numero(p.mensal, 'por mês') + '<p class="hint">Sem data. Nesse ritmo chega lá em <b>' + rotuloMesLongo(somarMes(ref, mp - 1)) + '</b> · ' + mp + (mp === 1 ? ' mês' : ' meses') + '.</p>'
     : pill('neutro', 'Sem data e sem valor por mês');
-  return topo + '<div class="cenarios"><span class="lbl">Estimativa para chegar antes</span><ul>' + cenarios + '</ul></div>' + progresso;
+  return topo + '<div class="cenarios"><span class="lbl">Estimativa para chegar antes</span><ul>' + cenarios + '</ul></div>';
 }
 const INFO = { contas(c){ return c.parcelas ? infoParcela(c) : (c.categoria === 'assinaturas' && c.valor ? brl(c.valor * 12) + ' por ano' : ''); }, cartao(i){ return i.parcelas ? infoParcela(i) : 'cobrança todo mês'; }, anuais:infoAnual, porquinhos(p){ return infoPorquinho(p) + rendeHTML(p); } };
 function getLista(nome){ return nome === 'contas' ? S.contas : nome === 'cartao' ? S.cartao.itens : nome === 'anuais' ? S.anuais : nome === 'porquinhos' ? S.porquinhos : nome === 'besteira' ? S.besteira.gastos : []; }
@@ -1196,6 +1202,8 @@ function atualizarInfos(raiz){
   $$('[data-lista]', raiz).forEach((linha) => {
     const fn = INFO[linha.dataset.lista], alvo = linha.querySelector('[data-info]'), item = acharItem(linha);
     if (fn && alvo && item) { alvo.innerHTML = fn(item); mov.aplicarMedidas(alvo); }
+    const topo = item && linha.querySelector('[data-barra]');
+    if (topo) { topo.innerHTML = barraPorquinho(item); mov.aplicarMedidas(topo); }
   });
 }
 
@@ -1324,7 +1332,7 @@ function renderBesteiras(rebuild){
   else if (gasto >= teto) dica = 'O teto de ' + brl(teto) + ' já foi. O que passar sai do que estava livre.';
   else if (S.mesRef === mesDoBolso()) {
     const dias = diasDoCiclo(cicloAtual(), new Date()).restantes;
-    dica = 'Ainda dá ' + brl(teto - gasto) + (S.cartao.fechamento ? ' até a fatura fechar: ' : ' até o fim do mês: ') + brl((teto - gasto) / dias) + ' por dia nos próximos ' + dias + (dias === 1 ? ' dia.' : ' dias.');
+    dica = 'Ainda dá ' + brl(teto - gasto) + (S.cartao.fechamento ? ' até a fatura fechar' : ' até o fim do mês') + (dias === 1 ? ', que é hoje.' : ': ' + brl((teto - gasto) / dias) + ' por dia nos próximos ' + dias + ' dias.');
   } else dica = 'Ainda dá ' + brl(teto - gasto) + ' até fechar o mês.';
   $('#bsHint').textContent = dica;
   const ano = ritmoAnualBesteira();
@@ -1640,7 +1648,7 @@ function buscarNuvem(inicial){
     .carregarDados();
 }
 function receberNuvem(res, inicial){
-  sync.url = res.planilhaUrl || sync.url; mostrarLinkPlanilha();
+  sync.url = linkPlanilha(res.planilhaUrl) || sync.url; mostrarLinkPlanilha();
   if (res.conta) { sync.conta = res.conta; const c = $('#menuConta'); c.textContent = `Conectado como ${res.conta}`; c.hidden = false; renderPerfil(); }
   sync.pronto = true;
   if (res.vazio) {
@@ -1681,7 +1689,7 @@ function enviar(){
     .withSuccessHandler((res) => {
       sync.emVoo = false;
       if (res && res.conflito) { sync.pendente = true; resolverConflito(res); return; }
-      sync.versao = res.versao; guardarVersao(); sync.url = res.planilhaUrl || sync.url; mostrarLinkPlanilha();
+      sync.versao = res.versao; guardarVersao(); sync.url = linkPlanilha(res.planilhaUrl) || sync.url; mostrarLinkPlanilha();
       if (sync.pendente) enviar();
       else { guardarPendente(false); statusNuvem('ok', 'Salvo no Google às ' + horaAgora()); }
     })
@@ -1736,7 +1744,7 @@ document.addEventListener('click', (e) => {
 
 const CRIPTO_OK = !!(window.crypto && window.crypto.subtle && window.TextEncoder && window.isSecureContext !== false);
 const FORMATO_CIFRADO = 'bolso-em-dia-cifrado';
-const ITER_PADRAO = 310000;
+const ITER_PADRAO = 600000;
 function paraB64(buf){ const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
 function deB64(t){ const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
 function chaveDaSenha(senha, sal, iter){
@@ -2115,7 +2123,7 @@ function moverIndicador(){
 function mostrarAba(id, animar = true){
   if (ABAS.indexOf(id) < 0) id = 'visao';
   const de = ABAS.indexOf(abaAtual), para = ABAS.indexOf(id), mudou = abaAtual !== id;
-  abaAtual = id;
+  abaAtual = id; document.body.dataset.aba = id;
   $$('.aba').forEach((b) => { const on = b.dataset.aba === id; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
   $$('.painel').forEach((p) => { p.hidden = p.id !== 'painel-' + id; });
   moverIndicador();

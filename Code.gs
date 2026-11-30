@@ -52,10 +52,16 @@ function doGet() {
 }
 
 function carregarDados() {
-  const ss = planilha_(), cfg = lerConfig_(ss);
-  const conta = Session.getEffectiveUser().getEmail();
-  if (!num_(cfg.versao)) return { vazio: true, planilhaUrl: ss.getUrl(), conta };
-  return { estado: montarEstado_(ss, cfg), versao: num_(cfg.versao), atualizadoEm: txt_(cfg.atualizadoEm), planilhaUrl: ss.getUrl(), conta };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const ss = planilha_(), cfg = lerConfig_(ss);
+    const conta = Session.getEffectiveUser().getEmail();
+    if (!num_(cfg.versao)) return { vazio: true, planilhaUrl: ss.getUrl(), conta };
+    return { estado: montarEstado_(ss, cfg), versao: num_(cfg.versao), atualizadoEm: txt_(cfg.atualizadoEm), planilhaUrl: ss.getUrl(), conta };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function salvarDados(json, versaoBase) {
@@ -280,7 +286,7 @@ function agora_() {
 const LIMITE_JSON = 2000000;
 
 function texto_(v, max) {
-  const s = String(v == null ? '' : v).replace(/\p{Cc}/gu, ' ').slice(0, max || 120);
+  const s = String(v == null ? '' : v).replace(/\p{Cc}/gu, ' ').replace(/^\p{Cf}+/u, '').slice(0, max || 120);
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 function numero_(v) { return (typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e10) ? v : ''; }
