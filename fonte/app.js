@@ -13,6 +13,14 @@ const APLICACOES = {
   tesouroPre:{ rotulo:'Tesouro Prefixado', tipo:'pre' }, tesouroIpca:{ rotulo:'Tesouro IPCA+', tipo:'ipca' }, fundo:{ rotulo:'Fundo DI ou renda fixa', tipo:'cdi' },
   outros:{ rotulo:'Outro', tipo:'pre' }
 };
+const BCB_SERIES = { cdi:4389, ipca:13522 };
+function urlBcb(serie){ return 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + serie + '/dados/ultimos/1?formato=json'; }
+function lerTaxaBcb(json){
+  const x = Array.isArray(json) && json.length === 1 && json[0] && typeof json[0] === 'object' ? json[0] : null;
+  if (!x || typeof x.valor !== 'string' || typeof x.data !== 'string' || !/^\d{1,2}(\.\d{1,6})?$/.test(x.valor)) return null;
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.data), v = Number(x.valor);
+  return m && v > 0 && v < 100 ? { valor:v, data:m[3] + '-' + m[2] + '-' + m[1] } : null;
+}
 const TAXA_UNIDADE = { cdi:['Quanto do CDI', '% do CDI'], pre:['Taxa', '% ao ano'], ipca:['IPCA mais', '% ao ano'] };
 const SECOES = [['resumo','Resumo'],['destino','Para onde vai'],['contas','Contas'],['cartao','Cartão'],['anuais','Anuais'],['porquinhos','Porquinhos'],['besteiras','Besteiras'],['fgts','FGTS'],['projecao','Próximos 12 meses'],['dividas','Dívidas'],['historico','Histórico']];
 const SUG_ASSIN = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Globoplay', 'YouTube Premium', 'iCloud'];
@@ -140,7 +148,7 @@ function estadoInicial(){
   return {
     v:1, dados:DADOS_ATUAL, mesRef:mesHoje(), salario:0, margem:10,
     perfil:{ nome:'', criadoEm:hojeISO() },
-    contas:[], cartao:{ limite:null, itens:[] }, anuais:[], porquinhos:[], taxas:{ cdi:null, ipca:null },
+    contas:[], cartao:{ limite:null, itens:[] }, anuais:[], porquinhos:[], taxas:{ cdi:null, ipca:null, cdiEm:'', ipcaEm:'', buscadoEm:'' },
     besteira:{ teto:0, gastos:[] }, historico:[], quitadas:[],
     fgts:{ ativo:false, saldo:0, bruto:0, aliquota:8, tr:FGTS_TR_PADRAO, decimo:true, ferias:null }
   };
@@ -173,7 +181,7 @@ function normalizar(o){
       return { id:okId(x.id), nome:txt(x.nome), meta:n(x.meta) || 0, guardado:n(x.guardado) || 0, ate, mensal:antigoPrazo ? null : n(x.mensal), exemplo:!!x.exemplo,
         onde:txt(x.onde, 40).trim(), aplicacao:Object.prototype.hasOwnProperty.call(APLICACOES, x.aplicacao) ? x.aplicacao : '', taxa:n(x.taxa) > 0 && x.taxa < 1000 ? x.taxa : null };
     }),
-    taxas:{ cdi:taxaRef(t.cdi), ipca:taxaRef(t.ipca) },
+    taxas:{ cdi:taxaRef(t.cdi), ipca:taxaRef(t.ipca), cdiEm:okData(t.cdiEm), ipcaEm:okData(t.ipcaEm), buscadoEm:okData(t.buscadoEm) },
     besteira:{ teto:n(b.teto) || 0, gastos:arr(b.gastos, 5000).map((x) => { return { id:okId(x.id), data:okData(x.data), desc:txt(x.desc, 200), cat:chaveDe(x.cat, CAT_BESTEIRA), valor:n(x.valor) || 0, mes:okMes(x.mes) ? x.mes : ref, exemplo:!!x.exemplo }; }) },
     historico:arr(o.historico, 600).filter((h) => { return okMes(h.mes); }).map((h) => {
       return { mes:h.mes, salario:n(h.salario) || 0, obrigatorio:n(h.obrigatorio) || 0, cartao:n(h.cartao) || 0, anuais:n(h.anuais) || 0, porquinhos:n(h.porquinhos) || 0, teto:n(h.teto) || 0, besteira:n(h.besteira) || 0, livre:n(h.livre) || 0 };
@@ -497,7 +505,7 @@ function estadoDaPlanilha(abas){
       return { id:txt(r[0]), nome:txt(r[1]), meta:numero(r[2]) || 0, guardado:numero(r[3]) || 0, ate:data(r[4], true) || null, mensal:numero(r[5]), exemplo:sim(r[6]),
         onde:txt(r[7]), aplicacao:txt(r[8]) ? chaveDe(txt(r[8]), rotulosAplicacao) : '', taxa:numero(r[9]) };
     }),
-    taxas:{ cdi:numero(cfg.cdi), ipca:numero(cfg.ipca) },
+    taxas:{ cdi:numero(cfg.cdi), ipca:numero(cfg.ipca), cdiEm:data(cfg.cdiEm), ipcaEm:data(cfg.ipcaEm), buscadoEm:data(cfg.taxasBuscadasEm) },
     besteira:{ teto:numero(cfg.tetoBesteira) || 0, gastos:aba('Besteiras').map((r) => {
       return { id:txt(r[0]), data:data(r[1]), mes:data(r[2], true), desc:txt(r[3]), cat:chaveDe(txt(r[4]), CAT_BESTEIRA), valor:numero(r[5]) || 0, exemplo:sim(r[6]) };
     }) },
@@ -1254,6 +1262,7 @@ function renderPorquinhos(rebuild){
   if (rebuild) el.innerHTML = S.porquinhos.length ? S.porquinhos.map(porqHTML).join('') : vazioTostao('Nenhum porquinho ainda. Diga quanto quer juntar e até quando, que eu calculo o resto.', 'acenando');
   atualizarInfos(el);
   contar('#pqTotal', R.porquinhos);
+  renderTaxasFonte();
   const tx = S.taxas;
   $('#taxasResumo').textContent = tx.cdi || tx.ipca ? [tx.cdi ? 'CDI ' + fTaxa.format(tx.cdi) + '%' : '', tx.ipca ? 'IPCA ' + fTaxa.format(tx.ipca) + '%' : ''].filter(Boolean).join(' · ') : 'preencha';
   $('#capacidade').innerHTML = capacidadeHTML(R);
@@ -1455,6 +1464,43 @@ function render(rebuild){
   if (abaAtiva() === 'relatorio') renderRelatorio();
   previewCompra();
   salvar();
+  talvezBuscarTaxas();
+}
+
+let buscandoTaxas = false, tentouTaxasEm = 0;
+function talvezBuscarTaxas(){
+  const emDia = S.taxas.buscadoEm && S.taxas.buscadoEm.slice(0, 7) >= mesHoje();
+  if (emDia || buscandoTaxas || primeiroAcesso || Date.now() - tentouTaxasEm < 600000 || (NUVEM && (!sync.pronto || sync.aplicando))) return;
+  buscarTaxas(false);
+}
+function buscarTaxas(manual){
+  if (buscandoTaxas || typeof fetch !== 'function') return;
+  buscandoTaxas = true; tentouTaxasEm = Date.now(); renderTaxasFonte();
+  const pegar = function(serie){
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl ? setTimeout(() => ctl.abort(), 10000) : 0;
+    return fetch(urlBcb(serie), { credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store', signal:ctl ? ctl.signal : undefined })
+      .then((r) => { return r.ok ? r.json() : null; }).then(lerTaxaBcb).catch(() => { return null; }).finally(() => { clearTimeout(t); });
+  };
+  Promise.all([pegar(BCB_SERIES.cdi), pegar(BCB_SERIES.ipca)]).then(([cdi, ipca]) => {
+    buscandoTaxas = false;
+    if (cdi) { S.taxas.cdi = cdi.valor; S.taxas.cdiEm = cdi.data; }
+    if (ipca) { S.taxas.ipca = ipca.valor; S.taxas.ipcaEm = ipca.data; }
+    if (cdi && ipca) S.taxas.buscadoEm = hojeISO();
+    if (cdi || ipca) render(false); else renderTaxasFonte();
+    if (manual) toast(cdi && ipca ? 'Taxas atualizadas pelo Banco Central.' : cdi || ipca ? 'Só consegui atualizar uma das taxas. Tento de novo depois.' : 'Não consegui falar com o Banco Central agora. As taxas continuam como estavam.');
+  });
+}
+function renderTaxasFonte(){
+  const t = S.taxas, el = $('#taxasFonte'), btn = $('#btnTaxas');
+  if (!el) return;
+  btn.disabled = buscandoTaxas;
+  if (buscandoTaxas) { el.textContent = 'Consultando o Banco Central…'; return; }
+  const partes = [];
+  if (t.cdi && t.cdiEm) partes.push('CDI de ' + t.cdiEm.split('-').reverse().join('/'));
+  if (t.ipca && t.ipcaEm) partes.push('IPCA de 12 meses até ' + rotuloMesLongo(t.ipcaEm.slice(0, 7)));
+  const manual = (t.cdi && !t.cdiEm) || (t.ipca && !t.ipcaEm);
+  el.textContent = partes.length ? 'Banco Central: ' + partes.join(', ') + '.' + (manual ? ' O outro valor foi digitado por você.' : '')
+    : manual ? 'Valores digitados por você. A consulta do mês ao Banco Central substitui.' : 'Ainda sem as taxas do Banco Central.';
 }
 
 const tip = $('#tip');
@@ -1783,7 +1829,7 @@ function aplicarImport(o){
   if ((s.dados || 1) < DADOS_ATUAL) s = migrar(s);
   const trocar = () => {
     const foto = JSON.stringify(S);
-    S = s; render(true);
+    S = s; tentouTaxasEm = 0; render(true);
     toast(NUVEM ? 'Backup carregado e enviado para a planilha.' : 'Backup carregado.', 'Desfazer', () => { S = normalizar(JSON.parse(foto)); render(true); });
   };
   if (!temDados(S)) { trocar(); return; }
@@ -1858,7 +1904,7 @@ function setGlobal(g, v){
   else if (g === 'teto') S.besteira.teto = v || 0;
   else if (g === 'limite') S.cartao.limite = v;
   else if (g === 'fechamento') S.cartao.fechamento = v >= 1 && v <= 31 ? v : null;
-  else if (g === 'cdi' || g === 'ipca') S.taxas[g] = v > 0 && v < 100 ? v : null;
+  else if (g === 'cdi' || g === 'ipca') { S.taxas[g] = v > 0 && v < 100 ? v : null; S.taxas[g + 'Em'] = ''; }
   else if (g === 'fgAtivo') S.fgts.ativo = Boolean(v);
   else if (g === 'fgSaldo') S.fgts.saldo = v || 0;
   else if (g === 'fgBruto') S.fgts.bruto = v || 0;
@@ -1974,6 +2020,7 @@ document.addEventListener('click', (e) => {
 });
 
 $('#btnFecharMes').addEventListener('click', abrirFechar);
+$('#btnTaxas').addEventListener('click', () => { buscarTaxas(true); });
 $('#arquivoBackup').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';

@@ -212,7 +212,8 @@
             <label class="campo-rot"><span class="lbl">CDI ao ano</span><span class="cx boxed num"><input type="text" id="inCdi" data-g="cdi" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
             <label class="campo-rot"><span class="lbl">IPCA em 12 meses</span><span class="cx boxed num"><input type="text" id="inIpca" data-g="ipca" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
           </div>
-          <p class="hint">Servem para estimar quanto cada porquinho rende. Elas mudam com o tempo: confira no site do Banco Central e atualize de vez em quando.</p>
+          <p class="hint">Servem para estimar quanto cada porquinho rende. A página busca as duas no Banco Central uma vez por mês, e você pode digitar outro valor.</p>
+          <div class="taxas-fonte"><p class="hint" id="taxasFonte" role="status"></p><button type="button" class="btn btn-sm" id="btnTaxas">Atualizar agora</button></div>
         </details>
       </div>
       <div class="porqs" id="listaPorq"></div>
