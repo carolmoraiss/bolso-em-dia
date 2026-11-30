@@ -1,32 +1,77 @@
-# Bolso em Dia
+<div align="center">
 
-Controle de finanças pessoais que cabe num arquivo HTML: salário, contas fixas, parcelas, cartão de crédito, gastos anuais (IPVA, licenciamento), porquinhos e as pequenas besteiras do dia a dia.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/tostao-escuro.gif">
+  <img src="docs/tostao-claro.gif" width="200" alt="Tostão, o porquinho mascote do Bolso em Dia, acenando">
+</picture>
 
-Para usar, abra **<https://carolmoraiss.github.io/bolso-em-dia/>** no computador ou no celular. Não precisa de conta nem de instalação, e os dados ficam só no seu navegador. Para ter os mesmos dados no computador e no celular, dá para publicar a página no Google Apps Script da sua conta, com tudo guardado numa planilha do Google Sheets.
+<h1>Bolso em Dia</h1>
 
-<p align="center">
-  <img src="docs/visao-geral.png" alt="Visão geral no computador: salário, quanto fica livre, quanto dá para guardar, recado do Tostão e para onde vai o salário" width="71%">
-  <img src="docs/celular.png" alt="A mesma tela no celular, no tema escuro, com a navegação inferior" width="25%">
+<p><b>Suas finanças inteiras num arquivo HTML só.</b><br>
+Salário, contas, cartão, gastos do ano, porquinhos que rendem e as besteirinhas do dia a dia,<br>
+no navegador ou sincronizado na sua planilha do Google.</p>
+
+<p>
+  <a href="https://github.com/carolmoraiss/bolso-em-dia/releases/latest"><img alt="Versão" src="https://img.shields.io/github/v/release/carolmoraiss/bolso-em-dia?label=vers%C3%A3o&color=0b5a50"></a>
+  <a href="https://github.com/carolmoraiss/bolso-em-dia/actions/workflows/pages.yml"><img alt="Publicação" src="https://github.com/carolmoraiss/bolso-em-dia/actions/workflows/pages.yml/badge.svg"></a>
+  <img alt="Zero dependências na página" src="https://img.shields.io/badge/depend%C3%AAncias%20na%20p%C3%A1gina-0-0b5a50">
+  <img alt="HTML, CSS e JavaScript puros" src="https://img.shields.io/badge/HTML%20%2B%20CSS%20%2B%20JS-puros-f7df1e?logo=javascript&logoColor=black">
+  <img alt="Google Apps Script" src="https://img.shields.io/badge/Google%20Apps%20Script-V8-4285F4?logo=google&logoColor=white">
+  <img alt="Backup com AES-256-GCM" src="https://img.shields.io/badge/backup-AES--256--GCM-6a4ce2">
 </p>
 
-<p align="center"><sub>As capturas usam dados fictícios.</sub></p>
+<p>
+  <a href="https://carolmoraiss.github.io/bolso-em-dia/"><b>Abrir o Bolso em Dia →</b></a>
+  &nbsp;·&nbsp; <a href="#-no-google-sincronizado">Instalar no Google</a>
+  &nbsp;·&nbsp; <a href="https://github.com/carolmoraiss/bolso-em-dia/releases">Novidades</a>
+  &nbsp;·&nbsp; <a href="#-segurança">Segurança</a>
+</p>
 
-## O que dá para fazer
+</div>
 
-- **Ver o mês de uma vez**: quanto entra, quanto já está comprometido, quanto fica livre e quanto dá para guardar sem apertar, sempre com uma margem para imprevistos.
-- **Contas e parcelas**: contas fixas, assinaturas e empréstimos, com quantas parcelas faltam e o mês em que cada uma termina.
-- **Cartão de crédito**: compras parceladas, limite usado, a fatura dos próximos meses e o dia em que a fatura fecha. Com esse dia preenchido, o mês do Bolso vira no fechamento da fatura, e não no fim do mês do calendário.
-- **Gastos do ano**: IPVA, licenciamento e seguros, à vista ou parcelados. Para os de pagamento à vista, a página separa um pouco por mês até o vencimento. Cada gasto tem a opção **Descontar do saldo**: desmarcada, o gasto continua na lista, mas não pesa no saldo do mês nem soma ao que já foi separado. Serve para quando o dinheiro já foi separado por fora.
-- **Porquinhos**: metas com ou sem prazo. A página calcula quanto guardar por mês e avisa quando o ritmo atual não chega a tempo. Cada porquinho mostra onde o dinheiro está (banco ou corretora), em qual aplicação (poupança, CDB, LCI/LCA, Tesouro Selic, Prefixado ou IPCA+, caixinha, fundo) e quanto rende por mês e em 12 meses. A conta usa o CDI e o IPCA de **Taxas de referência**, que a página busca no Banco Central uma vez por mês (dá para digitar outro valor). É uma estimativa, antes do IR quando a aplicação paga imposto. Ao fechar o mês, dá para somar esse rendimento ao que já está guardado em cada porquinho; a opção vem marcada e pode ser desmarcada.
-- **Besteiras**: um teto mensal para os gastos pequenos, com anotação rápida pelo botão **Anotar**.
-- **FGTS**: para quem tem carteira assinada. Calcula o depósito do mês, o 13º, o adicional de férias e o rendimento de 3% ao ano mais a TR, atualiza o saldo a cada mês fechado e mostra uma estimativa para os próximos 3 anos.
-- **Fechar o mês**: avança para o mês seguinte, desconta as parcelas, registra o que foi quitado e enche os porquinhos. Os próximos 12 meses aparecem projetados.
-- **Relatório**: uma folha pronta para imprimir ou salvar em PDF, só com as seções que você escolher.
-- **Feito para o celular**: navegação inferior, blocos que abrem quando você precisa, tema claro e escuro e animações que respeitam a opção "Reduzir movimento" do sistema.
+<p align="center">
+  <img src="docs/visao-geral.png" alt="Visão geral no computador: salário, quanto fica livre, quanto dá para guardar, recado do Tostão, para onde vai o salário e dívidas" width="62%">
+  <img src="docs/celular.png" alt="A mesma tela no celular, no tema escuro, com a navegação inferior" width="17%">
+  <img src="docs/porquinhos.png" alt="Um porquinho no celular: progresso, meta, onde o dinheiro está e quanto rende por mês" width="17%">
+</p>
+<p align="center"><sub>Capturas com dados fictícios, geradas a partir do próprio app.</sub></p>
 
-### Tostão, o mascote
+## ✨ Por que o Bolso em Dia
 
-O Tostão funciona com regras simples escritas no próprio código: não usa inteligência artificial e não manda nada para fora. A cada mudança, ele olha os números do mês e mostra o recado mais importante. Os outros ficam em **Mais recados**.
+| | |
+|---|---|
+| 🔒 **Seus dados são seus** | Sem servidor nosso e sem cadastro. Os dados ficam no seu navegador ou na **sua** planilha do Google, e nada é enviado para mais ninguém. |
+| ⚡ **Um HTML só, zero dependências** | HTML, CSS e JavaScript puros. Abre até sem internet, e não há biblioteca de terceiros para atualizar dentro da página. |
+| ☁️ **Google quando você quiser** | O mesmo app vira um app da Web do Google Apps Script, com acesso **Somente eu**, e sincroniza computador e celular pela planilha. |
+| 🐷 **Um porquinho que fala com você** | O Tostão olha os números do mês e dá o recado mais importante, sem inteligência artificial e sem mandar nada para fora. |
+
+## 🧭 O que dá para fazer
+
+| | |
+|---|---|
+| 📊 **Ver o mês de uma vez** | Quanto entra, quanto já está comprometido, quanto fica livre e quanto dá para guardar sem apertar, sempre com uma margem para imprevistos. O card principal fica verde, âmbar ou vermelho conforme o mês fecha. |
+| 🧾 **Contas e parcelas** | Contas fixas, assinaturas e empréstimos, com quantas parcelas faltam e o mês em que cada uma termina. |
+| 💳 **Cartão de crédito** | Compras parceladas, limite usado, as faturas dos próximos meses e o **dia em que a fatura fecha**. Com ele preenchido, o mês do Bolso vira no fechamento da fatura, e não no fim do calendário. |
+| 🚗 **Gastos do ano** | IPVA, licenciamento e seguros, à vista ou parcelados. Os à vista são divididos pelos meses até o vencimento. A caixa **Descontar do saldo** tira do mês um gasto que você já separou por fora. |
+| 🐖 **Porquinhos que rendem** | Metas com ou sem prazo, com o quanto guardar por mês e um aviso quando o ritmo não chega a tempo. Cada porquinho mostra **onde o dinheiro está** (banco ou corretora), **em qual aplicação** (poupança, CDB, LCI/LCA, Tesouro Selic, Prefixado ou IPCA+, caixinha ou fundo) e **quanto rende** por mês e em 12 meses. |
+| 🏦 **Taxas do Banco Central** | O CDI e o IPCA usados no rendimento vêm da API pública do Banco Central, uma vez por mês, sem levar nenhum dado seu. Dá para digitar outro valor. |
+| 🍟 **Besteiras** | Um teto mensal para os gastos pequenos, com anotação rápida pelo botão **Anotar**. |
+| 🧱 **FGTS** | Depósito do mês, 13º, adicional de férias e rendimento de 3% ao ano mais a TR, com o saldo atualizado a cada mês fechado e uma estimativa para 3 anos. |
+| 📅 **Fechar o mês** | Avança para o mês seguinte: desconta as parcelas, registra o que foi quitado, enche os porquinhos e, se você quiser, soma o rendimento estimado. Os próximos 12 meses aparecem projetados. |
+| 🖨️ **Relatório** | Uma folha pronta para imprimir ou salvar em PDF, só com as seções que você escolher. |
+| 📥 **Importar de qualquer lugar** | Backup em `.json` (com ou sem senha) ou a própria planilha do Google baixada em `.xlsx`, com comparação antes de substituir e "Desfazer" logo depois. |
+| 📱 **Feito para o celular** | Navegação inferior, blocos que abrem quando você precisa, tema claro e escuro e animações que respeitam a opção "Reduzir movimento" do sistema. |
+
+## 🐷 Conheça o Tostão
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/humores-escuro.gif">
+    <img src="docs/humores-claro.gif" width="100%" alt="Os seis humores do Tostão: feliz, acenando, festa, preocupado, triste e dormindo">
+  </picture>
+</p>
+
+O Tostão segue regras simples escritas no próprio código. A cada mudança, ele olha os números do mês e mostra o recado mais importante, e os outros ficam em **Mais recados**. O humor muda junto: festa quando uma dívida acaba, preocupado quando falta preencher algo, triste quando o mês não fecha.
 
 | Quando | O que ele diz |
 |---|---|
@@ -41,21 +86,28 @@ O Tostão funciona com regras simples escritas no próprio código: não usa int
 | Muito tempo sem backup (no modo arquivo) | sugere exportar uma cópia |
 | O mês foi fechado no azul | "Você, Ana, economizou bastante em outubro, parabéns!" |
 
-### Como o FGTS é calculado
+## 🧩 Como as peças conversam
 
-Quando o FGTS está ligado na aba de mesmo nome, cada mês fechado faz três coisas:
+```mermaid
+flowchart LR
+  subgraph nav["📱 Seu navegador"]
+    P["Bolso em Dia<br/>um HTML só"]
+    L[("Armazenamento<br/>do navegador")]
+  end
+  subgraph g["☁️ Sua conta Google"]
+    A["Apps Script<br/>Code.gs"]
+    S[("Planilha<br/>Bolso em Dia")]
+  end
+  GH["GitHub Pages"] -->|"serve a página"| P
+  P <--> L
+  P <-->|"google.script.run<br/>acesso Somente eu"| A
+  A <--> S
+  P -.->|"1× por mês, sem dados seus"| BCB["API do Banco Central<br/>CDI e IPCA"]
+```
 
-- **Depósito:** soma 8% do salário bruto (2% para jovem aprendiz; o percentual pode ser trocado). Com 13º salário, entram mais 8% dele, metade em novembro e metade em dezembro. No mês das férias, entram mais 8% sobre o terço de férias.
-- **Rendimento:** o saldo rende 3% ao ano, capitalizados por mês (0,2466% ao mês), mais a TR do mês: `(1 + TR) × (1 + 0,2466%) − 1`. A TR muda todo mês, e o valor padrão é 0,15% ao mês, perto de onde ela ficou em 2026.
-- **Saldo novo:** saldo + rendimento + depósito.
+Há três jeitos de usar, todos com as mesmas telas. A diferença é onde os dados ficam guardados.
 
-A aba mostra a conta do mês atual e uma estimativa para os próximos 3 anos, com gráfico e tabela ano a ano. Ela também entra no relatório. A estimativa usa o salário de hoje e não conta aumentos, saques nem a distribuição anual de lucros do fundo. Desde 2024, o [STF garante](https://noticias.stf.jus.br/postsnoticias/saldos-do-fgts-devem-ser-corrigidas-no-minimo-pelo-indice-da-inflacao-decide-stf/) que o FGTS renda pelo menos a inflação (IPCA). Como essas partes ficam de fora, o saldo real tende a ser um pouco maior. Para alinhar com o extrato do app FGTS, basta corrigir o saldo.
-
-## Como usar
-
-Há três jeitos, todos com as mesmas telas. A diferença é onde os dados ficam guardados.
-
-| | Pelo link | Arquivo baixado | Google Apps Script |
+| | 🔗 Pelo link | 📄 Arquivo baixado | ☁️ Google Apps Script |
 |---|---|---|---|
 | Onde ficam os dados | no navegador em que você abriu | no navegador em que você abriu | numa planilha do Google Sheets da sua conta, com uma cópia no aparelho |
 | Computador e celular juntos | não; o backup leva os dados de um para o outro | não; o backup leva os dados de um para o outro | sim, pelo mesmo link |
@@ -63,31 +115,31 @@ Há três jeitos, todos com as mesmas telas. A diferença é onde os dados ficam
 | Precisa de conta | não | não | conta Google |
 | Instalação | nenhuma | nenhuma | uma vez, uns 10 minutos |
 
-Para escolher ou trocar, use o botão **Onde salvar**, que fica embaixo do nome **Bolso em Dia** no topo, em **⋯ › Onde salvar** e na aba **Perfil**. Ele mostra as duas opções, "Neste aparelho" ou "Na minha planilha do Google", e leva os dados de um lugar para o outro (veja [Trocar entre este aparelho e o Google](#trocar-entre-este-aparelho-e-o-google)).
+Para escolher ou trocar, use o botão **Onde salvar**, que fica embaixo do nome **Bolso em Dia** no topo, em **⋯ › Onde salvar** e na aba **Perfil**. Ele leva os dados de um lugar para o outro (veja [Trocar entre este aparelho e o Google](#-trocar-entre-este-aparelho-e-o-google)).
 
-No primeiro acesso, o Tostão pergunta só o seu nome e o salário. Depois disso, o guia **Primeiros passos** mostra o que falta preencher (contas, cartão, gastos do ano, um porquinho e o teto de besteiras) e some quando tudo está pronto. A aba **Perfil** mostra o nome, desde quando você usa, a conta Google vinculada e onde os dados estão guardados.
+No primeiro acesso, o Tostão pergunta só o seu nome e o salário. Depois disso, o guia **Primeiros passos** mostra o que falta preencher (contas, cartão, gastos do ano, um porquinho e o teto de besteiras) e some quando tudo está pronto.
 
-### Pelo link (o mais fácil)
+## 🚀 Como usar
+
+### 🔗 Pelo link (o mais fácil)
 
 1. Abra **<https://carolmoraiss.github.io/bolso-em-dia/>** no computador ou no celular.
 2. No celular, use **Adicionar à tela inicial** (no Safari, pelo botão Compartilhar; no Chrome, pelo menu ⋮) para abrir como um aplicativo.
 
-Os dados ficam só no navegador daquele aparelho e não são enviados para o GitHub nem para ninguém. Limpar os dados do navegador apaga tudo, então exporte um backup de vez em quando em **⋯ › Exportar backup**. Se passar de 30 dias sem backup, o Tostão lembra. Para levar os dados a outro aparelho, exporte num e use **⋯ › Importar backup** no outro. O **Importar backup** também aceita a planilha do Bolso em Dia baixada do Google Sheets em `.xlsx` (**Arquivo › Fazer download › Microsoft Excel**), o que serve para trazer os dados de outra conta Google.
+Os dados ficam só no navegador daquele aparelho. Limpar os dados do navegador apaga tudo, então exporte um backup de vez em quando em **⋯ › Exportar backup**; se passar de 30 dias sem backup, o Tostão lembra. Para levar os dados a outro aparelho, exporte num e use **⋯ › Importar backup** no outro. O importador também aceita a planilha do Bolso em Dia baixada do Google Sheets em `.xlsx` (**Arquivo › Fazer download › Microsoft Excel**), o que serve para trazer os dados de outra conta Google.
 
-### Arquivo baixado
+### 📄 Arquivo baixado
 
-1. Baixe o `bolso-em-dia.html` da [última versão publicada](https://github.com/carolmoraiss/bolso-em-dia/releases/latest) ou gere o arquivo a partir do código com `python3 montar.py` (ele fica em `dist/bolso-em-dia.html`).
+1. Baixe o `bolso-em-dia.html` da [última versão publicada](https://github.com/carolmoraiss/bolso-em-dia/releases/latest) ou gere o arquivo com `python3 montar.py` (ele fica em `dist/bolso-em-dia.html`).
 2. Abra o arquivo no navegador do computador. Funciona até sem internet.
 
-No celular, prefira o link: o iPhone abre arquivos HTML só numa pré-visualização, e o Chrome do Android bloqueia arquivos locais. Os dados do link e os do arquivo não se misturam, porque cada um tem o seu próprio armazenamento no navegador.
+No celular, prefira o link: o iPhone abre arquivos HTML só numa pré-visualização, e o Chrome do Android bloqueia arquivos locais.
 
-### No Google, sincronizado
+### ☁️ No Google, sincronizado
 
 A página roda como app da Web no Google Apps Script, com acesso **Somente eu**, e grava tudo numa planilha chamada **Bolso em Dia** criada na sua conta.
 
-#### Instalação pelo terminal
-
-Precisa de Node.js e Python 3.
+**Pelo terminal** (precisa de Node.js e Python 3):
 
 1. Ligue a **API do Google Apps Script** em <https://script.google.com/home/usersettings>.
 2. Entre com a sua conta Google (o navegador vai abrir). O `npm ci` instala o `clasp` com todas as dependências travadas em `ferramentas/clasp/package-lock.json`:
@@ -103,7 +155,8 @@ Precisa de Node.js e Python 3.
 
 Para publicar uma versão nova mantendo o mesmo link, rode `./atualizar.sh`. Se você guardou mais de uma conta no `clasp` (`clasp login --user nome`), escolha qual usar com `CLASP_USUARIO=nome ./atualizar.sh`.
 
-#### Instalação pelo navegador
+<details>
+<summary><b>Pelo navegador</b>, sem instalar nada no computador</summary>
 
 1. Abra <https://sheets.new> e dê o nome **Bolso em Dia** para a planilha.
 2. No menu da planilha, abra **Extensões › Apps Script**.
@@ -114,62 +167,122 @@ Para publicar uma versão nova mantendo o mesmo link, rode `./atualizar.sh`. Se 
    - Executar como: **Eu**
    - Quem pode acessar: **Somente eu**
 7. Clique em **Implantar › Autorizar acesso** e escolha sua conta. O Google avisa que não verificou o app: clique em **Avançado › Acessar Bolso em Dia (não seguro)**. O aviso aparece porque o script é seu e roda só na sua conta.
-8. Copie o **URL do app da Web** (termina em `/exec`) e abra no computador e no celular. No celular, a opção **Adicionar à tela inicial** deixa a página com cara de aplicativo.
+8. Copie o **URL do app da Web** (termina em `/exec`) e abra no computador e no celular.
 
 Para atualizar depois: cole os arquivos novos nos mesmos lugares e vá em **Implantar › Gerenciar implantações › lápis › Versão: Nova versão › Implantar**. O link continua o mesmo.
 
-### Trocar entre este aparelho e o Google
+</details>
 
-A página do link e o arquivo guardam os dados no navegador. A versão do Google guarda na planilha. Uma não grava direto na outra, porque isso exigiria um login Google próprio na página. O botão **Onde salvar** faz a ponte:
+### 🔁 Trocar entre este aparelho e o Google
 
-- **Do aparelho para o Google:** escolha **Na minha planilha do Google** e cole o link do seu Bolso em Dia no Google (o que termina em `/exec`). Com **Levar os dados deste aparelho** marcado, a página baixa um arquivo com os seus dados e abre o Google em outra aba. Lá, use **⋯ › Importar backup** e escolha esse arquivo. Depois disso, a página do link lembra da escolha e mostra um aviso com o botão **Abrir no Google**.
-- **Do Google para o aparelho:** na versão do Google, escolha **Neste aparelho**. A página baixa um arquivo e abre a versão sem conta, onde você toca em **Tenho um backup**.
+A página do link e o arquivo guardam os dados no navegador; a versão do Google guarda na planilha. Uma não grava direto na outra, porque isso exigiria um login Google próprio na página. O botão **Onde salvar** faz a ponte:
+
+- **Do aparelho para o Google:** escolha **Na minha planilha do Google** e cole o link do seu Bolso em Dia no Google (o que termina em `/exec`). A página pede uma senha, baixa um arquivo protegido com os seus dados e oferece **Abrir no Google**. Lá, use **⋯ › Importar backup**, escolha o arquivo e digite a mesma senha.
+- **Do Google para o aparelho:** na versão do Google, escolha **Neste aparelho**. A página baixa o arquivo protegido e oferece abrir a versão sem conta, onde você toca em **Tenho um backup**.
 - **Quem já usa pelo Google** e abre o link pela primeira vez pode tocar em **Já uso o Bolso em Dia pelo Google**, na tela de boas-vindas.
 
-Antes de substituir qualquer coisa, a importação mostra o que existe em cada lado (salário, quantidade de contas, compras no cartão, porquinhos e mês de referência) e pergunta qual manter. Logo depois, ainda dá para desfazer. O arquivo baixado sai protegido com senha, e você digita a mesma senha ao importar. Dá para escolher baixar sem senha; nesse caso, apague o arquivo depois de importar.
+Antes de substituir qualquer coisa, a importação mostra o que existe em cada lado (salário, contas, compras no cartão, porquinhos e mês de referência) e pergunta qual manter. Logo depois, ainda dá para desfazer. Dá para baixar sem senha; nesse caso, apague o arquivo depois de importar.
 
-## Como os dados são salvos no Google
+<details>
+<summary><b>Como os dados são salvos no Google</b></summary>
 
-- Cada alteração vai para a planilha alguns segundos depois. O status aparece embaixo do nome **Bolso em Dia**. Toque nele para salvar ou buscar na hora.
+- Cada alteração vai para a planilha alguns segundos depois. O status aparece embaixo do nome **Bolso em Dia**; toque nele para salvar ou buscar na hora.
 - Sem internet, a alteração fica guardada no aparelho e é enviada quando a conexão volta.
 - Cada gravação ganha um número de versão. Se outro aparelho, ou uma edição direto na planilha, mudou algo antes, a página pergunta qual versão manter em vez de sobrescrever.
-- Dá para editar direto na planilha, desde que a ordem das colunas e o nome das abas continuem iguais.
+- Dá para editar direto na planilha, desde que a ordem das colunas e o nome das abas continuem iguais. Colunas novas entram sempre no fim, e uma planilha antiga ganha o cabeçalho que falta no próximo salvamento.
 
 | Aba | O que tem |
 |---|---|
 | Contas | contas do mês, assinaturas e empréstimos |
 | Cartão | valor da parcela, parcela atual e total |
-| Anuais | IPVA, licenciamento e outros, à vista ou parcelados |
-| Porquinhos | meta, quanto já foi guardado, prazo e quanto guardar por mês |
+| Anuais | IPVA, licenciamento e outros, à vista ou parcelados, e se descontam do saldo do mês |
+| Porquinhos | meta, quanto já foi guardado, prazo, quanto guardar por mês, onde está, aplicação e taxa |
 | Besteiras | todas as anotações, cada uma com o seu mês |
 | Meses | uma linha por mês fechado: salário, contas, porquinhos, besteiras e quanto ficou livre |
 | Quitadas | o que terminou de ser pago e em que mês |
-| Config | nome, mês de referência, salário, margem, teto, dados do FGTS e controle de versão |
+| Config | nome, mês de referência, salário, margem, teto, fechamento da fatura, taxas de referência, FGTS e controle de versão |
 
-## Segurança
+</details>
 
-**O que o projeto já faz**
+## 🧮 Como as contas são feitas
 
-- **Acesso restrito**: o app é publicado com acesso **Somente eu**, e só a sua conta Google abre o link. O manifesto limita o script a duas permissões: suas planilhas e o seu e-mail, usado para mostrar a conta vinculada.
-- **Validação na entrada**: tudo o que chega de fora (planilha, backup importado, armazenamento do navegador) passa por uma única função de validação antes de aparecer na tela. Ela aceita só campos conhecidos, números finitos, textos curtos sem caracteres de controle e datas e códigos em formato fixo. Textos livres são escapados antes de virar HTML. Isso impede que um backup adulterado, ou alguém com acesso à planilha, rode código na página.
-- **Sem injeção de fórmula**: textos que começam com `=`, `+`, `-` ou `@` são gravados na planilha como texto, nunca como fórmula. Isso impede, por exemplo, uma fórmula que mande os dados da planilha para outro site.
-- **Limites no servidor**: envios grandes demais ou fora do formato são recusados. A leitura e a gravação usam a mesma trava, então um aparelho nunca lê a planilha no meio da gravação de outro.
-- **Backup com senha**: **⋯ › Exportar backup** oferece proteger o arquivo com senha, usando AES-256-GCM e chave derivada com PBKDF2-SHA256 em 600 mil iterações (a recomendação atual da OWASP). Sem a senha o arquivo é ilegível, e se ele for alterado a importação é recusada.
-- **Página isolada**: a versão do link e do arquivo traz uma Content Security Policy que impede a página de carregar ou enviar qualquer coisa para outros sites, com exceção das fontes do Google e da consulta mensal do CDI e do IPCA na API pública do Banco Central (`api.bcb.gov.br`). Essa consulta não leva nenhum dado seu; o Banco Central vê só o endereço IP, uma vez por mês. Nenhum endereço é enviado junto (referrer desligado). Ela também se recusa a aparecer dentro de outro site, o que impede alguém de esconder a página atrás de botões falsos (clickjacking).
-- **Publicação verificada**: todo pull request para `develop`, `release` e `main` roda lint, testes e `npm audit`, e o GitHub Pages só recebe uma versão nova depois que eles passam. As actions do GitHub ficam fixadas pelo SHA do commit, e não por uma tag que poderia ser trocada. O npm não roda scripts de instalação de pacotes (`ignore-scripts`), e o Dependabot espera 7 dias antes de sugerir uma versão nova.
-- **Nenhuma biblioteca de terceiros** dentro da página ou do servidor. As ferramentas de desenvolvimento ficam com versão exata no `package.json`, e o `npm audit` não aponta nenhuma falha.
-- **Computador emprestado**: **⋯ › Apagar dados deste aparelho** remove a cópia do navegador. No modo Google, os dados continuam na planilha.
+<details>
+<summary><b>Rendimento dos porquinhos</b></summary>
 
-**O que depende de você**
+A taxa usa a unidade de cada aplicação: **% do CDI** no CDB pós, na LCI/LCA, no Tesouro Selic, na caixinha e no fundo DI; **% ao ano** no prefixado; e **IPCA + % ao ano** no IPCA+. A **poupança** segue a regra oficial: 0,5% ao mês mais a TR quando a Selic passa de 8,5%, ou 70% da Selic mais a TR quando fica abaixo.
+
+A taxa anual vira mensal por juros compostos, e o rendimento do mês é o saldo guardado vezes essa taxa. É uma estimativa: o valor aparece **antes do IR** no CDB e no Tesouro, porque a alíquota depende do prazo de cada aplicação, e como **isento** na LCI/LCA e na poupança.
+
+As taxas de referência vêm das séries 4389 (CDI anualizado) e 13522 (IPCA acumulado em 12 meses) da API pública do Banco Central. A consulta acontece uma vez por mês, direto do navegador, e não leva nenhum dado seu.
+
+</details>
+
+<details>
+<summary><b>Fatura do cartão e o mês do Bolso</b></summary>
+
+Sem o dia de fechamento, o mês do Bolso segue o calendário, e o botão **Fechar o mês** fica em destaque nos 3 últimos dias. Com o dia preenchido, o mês vira nesse dia. Até o dia 15, o ciclo leva o nome do mês em que começa (a fatura de novembro fecha em 4 de dezembro); depois do dia 15, leva o nome do mês seguinte. O aviso de mês atrasado e a conta de "quanto dá por dia" nas besteiras seguem o mesmo ciclo.
+
+</details>
+
+<details>
+<summary><b>FGTS</b></summary>
+
+Quando o FGTS está ligado, cada mês fechado faz três coisas:
+
+- **Depósito:** soma 8% do salário bruto (2% para jovem aprendiz; o percentual pode ser trocado). Com 13º salário, entram mais 8% dele, metade em novembro e metade em dezembro. No mês das férias, entram mais 8% sobre o terço de férias.
+- **Rendimento:** o saldo rende 3% ao ano, capitalizados por mês (0,2466% ao mês), mais a TR do mês: `(1 + TR) × (1 + 0,2466%) − 1`. A TR muda todo mês, e o valor padrão é 0,15% ao mês.
+- **Saldo novo:** saldo + rendimento + depósito.
+
+A estimativa de 3 anos usa o salário de hoje e não conta aumentos, saques nem a distribuição anual de lucros do fundo. Desde 2024, o [STF garante](https://noticias.stf.jus.br/postsnoticias/saldos-do-fgts-devem-ser-corrigidas-no-minimo-pelo-indice-da-inflacao-decide-stf/) que o FGTS renda pelo menos a inflação (IPCA), então o saldo real tende a ser um pouco maior. Para alinhar com o extrato do app FGTS, basta corrigir o saldo.
+
+</details>
+
+## 🛡️ Segurança
+
+| Camada | O que o projeto faz |
+|---|---|
+| 🔐 **Acesso** | O app do Google é publicado com acesso **Somente eu**, e o manifesto limita o script a duas permissões: suas planilhas e o seu e-mail, usado para mostrar a conta vinculada. |
+| 🧹 **Entrada** | Tudo o que chega de fora (planilha, backup, `.xlsx`, armazenamento do navegador, API do Banco Central) passa por uma única validação: só campos conhecidos, números finitos, textos curtos sem caracteres de controle e datas em formato fixo. Textos livres são escapados antes de virar HTML. |
+| 🧮 **Planilha** | Textos que começam com `=`, `+`, `-` ou `@`, mesmo escondidos atrás de um caractere invisível, são gravados como texto e nunca viram fórmula. Leitura e gravação usam a mesma trava, e envios grandes demais ou fora do formato são recusados. |
+| 🗝️ **Backups** | O arquivo de backup e o da troca entre aparelho e Google saem **protegidos com senha** por padrão: AES-256-GCM, com a chave derivada por PBKDF2-SHA256 em 600 mil iterações. Um arquivo alterado é recusado. |
+| 🧱 **Página isolada** | A versão do link e do arquivo traz uma Content Security Policy que só deixa a página falar com as fontes do Google e com a API do Banco Central (para as taxas do mês). O referrer fica desligado, e a página se recusa a aparecer dentro de outro site (clickjacking). |
+| 📦 **Cadeia de suprimentos** | Nenhuma biblioteca de terceiros dentro da página ou do servidor. As ferramentas têm versão exata; o `clasp` tem a árvore inteira travada no lockfile e conferida por hash; o npm não roda scripts de instalação; e o Dependabot espera 7 dias antes de sugerir uma versão nova. |
+| ✅ **Publicação** | Todo pull request para `develop`, `release` e `main` roda lint, testes e `npm audit`. O GitHub Pages só recebe uma versão depois que eles passam, com as actions fixadas pelo SHA do commit. |
+
+<details>
+<summary><b>O que depende de você</b></summary>
 
 - Mantenha **Quem pode acessar** em **Somente eu**.
 - Não compartilhe a planilha: quem tiver acesso a ela vê tudo.
-- Prefira o backup **com senha**, principalmente se for mandar o arquivo por mensagem ou e-mail.
+- Prefira os arquivos **com senha**, principalmente se for mandar por mensagem ou e-mail, e apague o arquivo depois de importar.
+- Num computador emprestado, use **⋯ › Apagar dados deste aparelho**. No modo Google, os dados continuam na planilha.
 - O `clasp` guarda uma chave de acesso em `~/.clasprc.json` (os scripts deixam esse arquivo legível só pelo seu usuário). Se não for atualizar a página por um tempo, rode `ferramentas/clasp/node_modules/.bin/clasp logout` ou revogue o acesso em <https://myaccount.google.com/permissions>.
-- **Para quem mantém o projeto**: todas as páginas publicadas em `carolmoraiss.github.io` dividem o mesmo armazenamento do navegador. Qualquer outro projeto publicado no GitHub Pages dessa conta conseguiria ler os dados que o Bolso em Dia guarda nos navegadores dos visitantes. Não publique no Pages dessa conta código que não foi revisado. Para isolar de vez, use um domínio próprio.
-- O `clasp` 3.4.1, a versão mais recente, tem 8 alertas do `npm audit` (6 moderados e 2 altos) em dependências internas como `zod`, `minimatch` e `glob`. São falhas de travamento por excesso de dados locais, e a única correção disponível quebra o próprio `clasp`. Ele só roda na sua máquina na hora de instalar ou atualizar, sempre com a mesma árvore de 296 pacotes travada no lockfile e conferida por hash, e fica fora do `npm audit` do projeto. Se preferir não usar nenhuma dependência, faça a instalação pelo navegador.
+- **Para quem mantém o projeto:** todas as páginas publicadas em `carolmoraiss.github.io` dividem o mesmo armazenamento do navegador. Não publique no Pages dessa conta código que não foi revisado; para isolar de vez, use um domínio próprio.
+- O `clasp` 3.4.1, a versão mais recente, tem 8 alertas do `npm audit` (6 moderados e 2 altos) em dependências internas como `zod`, `minimatch` e `glob`. São falhas de travamento por excesso de dados locais, e a única correção disponível quebra o próprio `clasp`. Ele só roda na sua máquina na hora de instalar ou atualizar, sempre com a mesma árvore de 296 pacotes, e fica fora do `npm audit` do projeto. Se preferir não usar nenhuma dependência, faça a instalação pelo navegador.
 
-## Desenvolvimento
+</details>
+
+## 🛠️ Por dentro
+
+<p>
+  <img alt="HTML5" src="https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white">
+  <img alt="CSS" src="https://img.shields.io/badge/CSS-663399?logo=css&logoColor=white">
+  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black">
+  <img alt="Google Apps Script" src="https://img.shields.io/badge/Apps%20Script-4285F4?logo=google&logoColor=white">
+  <img alt="Google Sheets" src="https://img.shields.io/badge/Google%20Sheets-34A853?logo=googlesheets&logoColor=white">
+  <img alt="Node.js test runner" src="https://img.shields.io/badge/node%3Atest-5FA04E?logo=nodedotjs&logoColor=white">
+  <img alt="ESLint" src="https://img.shields.io/badge/ESLint-4B32C3?logo=eslint&logoColor=white">
+  <img alt="Stylelint" src="https://img.shields.io/badge/Stylelint-263238?logo=stylelint&logoColor=white">
+  <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white">
+</p>
+
+- **Um único HTML, sem framework:** o Apps Script serve um arquivo HTML só, e esse mesmo arquivo abre sem internet no navegador. O `montar.py` junta `fonte/` em `dist/Index.html` (Apps Script) e `dist/bolso-em-dia.html` (link e arquivo, com CSP).
+- **Recursos nativos do navegador:** gráficos em SVG, animações com Web Animations API e View Transitions, criptografia com Web Crypto, `.xlsx` lido com `DecompressionStream`. O Tostão é um SVG desenhado à mão e animado só com CSS; os GIFs deste README são quadros dele, tirados do próprio app.
+- **Uma porta de entrada para os dados:** a função `normalizar()` valida tudo o que chega, e as migrações de formato acontecem logo depois dela.
+- **Concorrência otimista:** o número de versão fica na aba Config. Uma gravação com versão desatualizada vira conflito em vez de sobrescrever, e o gatilho `onEdit` sobe a versão quando alguém edita a planilha à mão.
+
+<details>
+<summary><b>Desenvolvimento</b></summary>
 
 Requisitos: Node.js 22.22.2 ou mais novo (ou 24.15+ ou 26+), npm e Python 3.
 
@@ -177,41 +290,40 @@ Requisitos: Node.js 22.22.2 ou mais novo (ou 24.15+ ou 26+), npm e Python 3.
 npm ci
 npm run build    # gera dist/Index.html e dist/bolso-em-dia.html
 npm run lint     # ESLint, Stylelint e html-validate
-npm test         # testes de cálculo, validação, criptografia e servidor
+npm test         # cálculo, validação, criptografia, .xlsx e o Code.gs contra uma planilha simulada
 npm run check    # lint, testes e npm audit
 ```
 
-Os testes usam o executor nativo do Node (`node:test`) e rodam o `Code.gs` de verdade contra uma planilha simulada em memória, com dados fictícios.
+Os testes usam o executor nativo do Node (`node:test`) e rodam o `Code.gs` de verdade contra uma planilha simulada em memória, com dados fictícios. O teste do `.xlsx` faz a volta completa: grava pela planilha simulada, gera um `.xlsx` e lê de volta.
 
-A cada merge na `main`, o workflow `.github/workflows/pages.yml` roda `npm run check` e, se tudo passar, publica o `dist/bolso-em-dia.html` no GitHub Pages. Toda semana, o Dependabot abre PRs para a `develop` com atualizações dos pacotes npm e das actions.
-
-### Estrutura
+Todo pull request roda o workflow `verificar.yml`. A cada merge na `main`, o `pages.yml` roda `npm run check` e publica o `dist/bolso-em-dia.html` no GitHub Pages. Toda semana, o Dependabot abre PRs para a `develop` com atualizações dos pacotes npm, do `clasp` e das actions.
 
 | Caminho | O que é |
 |---|---|
 | `fonte/cabecalho.html` | `<head>` da página, com os marcadores `{{CSP}}` e `{{ESTILO}}` |
 | `fonte/estilo.css` | todo o CSS, com as cores em variáveis para os temas claro e escuro |
 | `fonte/corpo.html` | marcação: abas, blocos, navegação e diálogos |
-| `fonte/app.js` | cálculos, telas, Tostão, movimento, sincronização e backup |
+| `fonte/app.js` | cálculos, telas, Tostão, movimento, sincronização, backup, `.xlsx` e taxas |
 | `Code.gs` | servidor no Apps Script: lê e grava a planilha |
 | `appsscript.json` | manifesto: fuso horário, acesso **Somente eu** e as duas permissões |
-| `montar.py` | junta `fonte/` em `dist/Index.html` (Apps Script) e `dist/bolso-em-dia.html` (arquivo local, com CSP) |
-| `instalar.sh`, `atualizar.sh` | instalação e atualização pelo terminal, com `clasp` |
+| `montar.py` | junta `fonte/` nas duas saídas de `dist/` |
+| `instalar.sh`, `atualizar.sh` | instalação e atualização pelo terminal, com o `clasp` de `ferramentas/clasp` |
+| `ferramentas/clasp/` | o `clasp` com a árvore de dependências travada no lockfile |
 | `testes/` | testes automatizados |
-| `.github/` | publicação no GitHub Pages e configuração do Dependabot |
-| `docs/` | imagens deste README |
+| `.github/` | verificação dos PRs, publicação no GitHub Pages e Dependabot |
+| `docs/` | imagens e GIFs deste README |
 
-### Decisões técnicas
+**Duas saídas do mesmo código:** a versão do Apps Script não leva CSP própria, porque o Google serve a página num iframe isolado em `googleusercontent.com` e injeta os próprios scripts. A versão local leva uma CSP restrita e se esconde quando aberta dentro de um iframe de outro site; essa proteção fica desligada no modo arquivo, porque nenhum site consegue embutir um arquivo local.
 
-- **Um único HTML, sem framework**: HTML, CSS e JavaScript puros. O Apps Script serve um arquivo HTML só, e esse mesmo arquivo abre sem internet no navegador. O `montar.py` apenas junta as partes.
-- **Recursos nativos do navegador**: gráficos em SVG, animações com Web Animations API e View Transitions, criptografia com Web Crypto. Não há dependência para manter atualizada dentro da página.
-- **Uma porta de entrada para os dados**: a função `normalizar()` valida tudo o que chega do navegador, da planilha ou de um backup, e as migrações de formato acontecem logo depois dela.
-- **Concorrência otimista**: o número de versão fica na aba Config. Uma gravação com versão desatualizada vira conflito em vez de sobrescrever, e o gatilho `onEdit` sobe a versão quando alguém edita a planilha à mão.
-- **Duas saídas do mesmo código**: a versão do Apps Script não leva CSP própria, porque o Google serve a página num iframe isolado em `googleusercontent.com` e injeta os próprios scripts. A versão local, que também é a do GitHub Pages, leva uma CSP que bloqueia qualquer conexão e se esconde quando aberta dentro de um iframe de outro site. Essa proteção fica desligada quando a página é aberta como arquivo, porque nenhum site consegue embutir um arquivo local.
-- **Media queries com `min-width`/`max-width`**: a sintaxe de intervalo (`width <= 600px`) não funciona no Safari anterior ao 16.4, ainda comum em Macs e iPhones mais antigos. A regra do Stylelint está configurada para exigir a forma compatível.
+**Media queries com `min-width`/`max-width`:** a sintaxe de intervalo (`width <= 600px`) não funciona no Safari anterior ao 16.4, ainda comum em Macs e iPhones mais antigos. A regra do Stylelint exige a forma compatível.
 
-## Problemas comuns
+</details>
 
-- **"Não foi possível abrir o arquivo" no celular**: acontece quando o navegador tem mais de uma conta Google conectada. Abra numa aba anônima entrando só com a sua conta, ou saia das outras contas nesse navegador.
-- **O botão de imprimir não abre dentro do Google**: na aba **Relatório**, use **Abrir em nova aba** e imprima ou salve em PDF por lá.
-- **A página abriu nas boas-vindas, mas eu já tinha dados**: use **Tenho um backup** e escolha o arquivo exportado.
+## 🆘 Problemas comuns
+
+- **"Não foi possível abrir o arquivo" no celular:** acontece quando o navegador tem mais de uma conta Google conectada. Abra numa aba anônima entrando só com a sua conta, ou saia das outras contas nesse navegador.
+- **O botão de imprimir não abre dentro do Google:** na aba **Relatório**, use **Abrir em nova aba** e imprima ou salve em PDF por lá.
+- **A página abriu nas boas-vindas, mas eu já tinha dados:** use **Tenho um backup** e escolha o arquivo exportado (`.json`) ou a planilha baixada (`.xlsx`).
+- **As taxas não atualizaram:** a consulta ao Banco Central tenta de novo sozinha; use **Atualizar agora** em **Porquinhos › Taxas de referência**, ou digite o valor.
+
+<p align="center"><sub>Feito com 💚 e muito cafezinho. O Tostão agradece cada real guardado.</sub></p>
