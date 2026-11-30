@@ -9,7 +9,7 @@ const TEXTO = '@', DINHEIRO = 'R$ #,##0.00', INTEIRO = '0', PORCENTO = '0.0', TA
 const COLUNAS = {
   contas: [['ID', TEXTO, 90], ['Conta', TEXTO, 200], ['Categoria', TEXTO, 150], ['Valor por mês', DINHEIRO, 120], ['Parcelas restantes', INTEIRO, 140]],
   cartao: [['ID', TEXTO, 90], ['Descrição', TEXTO, 220], ['Valor da parcela', DINHEIRO, 130], ['Parcela atual', INTEIRO, 110], ['Total de parcelas', INTEIRO, 130], ['Parcelas restantes', INTEIRO, 140]],
-  anuais: [['ID', TEXTO, 90], ['Gasto', TEXTO, 200], ['Valor no ano', DINHEIRO, 120], ['Mês de vencimento ou da 1ª parcela (1 a 12)', INTEIRO, 290], ['Parcelas', INTEIRO, 90], ['Já separado (só à vista)', DINHEIRO, 180]],
+  anuais: [['ID', TEXTO, 90], ['Gasto', TEXTO, 200], ['Valor no ano', DINHEIRO, 120], ['Mês de vencimento ou da 1ª parcela (1 a 12)', INTEIRO, 290], ['Parcelas', INTEIRO, 90], ['Já separado (só à vista)', DINHEIRO, 180], ['Desconta do saldo do mês (sim ou não)', TEXTO, 250]],
   porquinhos: [['ID', TEXTO, 90], ['Porquinho', TEXTO, 200], ['Meta', DINHEIRO, 120], ['Guardado', DINHEIRO, 120], ['Até (AAAA-MM)', TEXTO, 120], ['Guardo por mês', DINHEIRO, 140], ['Exemplo', TEXTO, 80]],
   besteiras: [['ID', TEXTO, 90], ['Data', TEXTO, 100], ['Mês', TEXTO, 90], ['O que foi', TEXTO, 220], ['Tipo', TEXTO, 140], ['Valor', DINHEIRO, 100], ['Exemplo', TEXTO, 80]],
   meses: [['Mês', TEXTO, 90], ['Ano', INTEIRO, 70], ['Nome do mês', TEXTO, 110], ['Salário', DINHEIRO, 120], ['Contas, cartão e anuais', DINHEIRO, 180], ['Cartão', DINHEIRO, 110], ['Anuais', DINHEIRO, 110], ['Porquinhos', DINHEIRO, 120], ['Teto de besteira', DINHEIRO, 130], ['Besteira gasta', DINHEIRO, 120], ['Livre', DINHEIRO, 110]],
@@ -32,7 +32,8 @@ const CONFIG = [
   ['fgtsDeposito', 'Depósito do FGTS, em % do salário bruto.', PORCENTO],
   ['fgtsTR', 'TR usada no rendimento do FGTS, em % ao mês.', TAXA],
   ['fgts13', 'Recebe 13º salário (sim ou não).', TEXTO],
-  ['fgtsFerias', 'Mês das férias (1 a 12), para o adicional de 1/3.', INTEIRO]
+  ['fgtsFerias', 'Mês das férias (1 a 12), para o adicional de 1/3.', INTEIRO],
+  ['diaFechamento', 'Dia em que a fatura do cartão fecha (1 a 31). Em branco, o mês vira no fim do calendário.', INTEIRO]
 ];
 
 function doGet() {
@@ -67,7 +68,8 @@ function salvarDados(json, versaoBase) {
       tetoBesteira: numero_((s.besteira || {}).teto), limiteCartao: numero_((s.cartao || {}).limite), dados: numero_(s.dados),
       nome: texto_((s.perfil || {}).nome, 60), criadoEm: dataTxt_((s.perfil || {}).criadoEm),
       fgtsAtivo: fg.ativo === true ? 'sim' : 'não', fgtsSaldo: numero_(fg.saldo), fgtsBruto: numero_(fg.bruto), fgtsDeposito: numero_(fg.aliquota),
-      fgtsTR: numero_(fg.tr), fgts13: fg.decimo === false ? 'não' : 'sim', fgtsFerias: numero_(fg.ferias)
+      fgtsTR: numero_(fg.tr), fgts13: fg.decimo === false ? 'não' : 'sim', fgtsFerias: numero_(fg.ferias),
+      diaFechamento: numero_((s.cartao || {}).fechamento)
     });
     limparAbaPadrao_(ss);
     return { ok: true, versao: atual + 1, atualizadoEm: quando, planilhaUrl: ss.getUrl() };
@@ -106,6 +108,7 @@ function montarEstado_(ss, cfg) {
     }),
     cartao: {
       limite: num_(cfg.limiteCartao),
+      fechamento: num_(cfg.diaFechamento),
       itens: ler('cartao').map((r) => {
         const atual = num_(r[3]), total = num_(r[4]);
         return { id: txt_(r[0]), nome: txt_(r[1]), valor: num_(r[2]) || 0, total,
@@ -113,7 +116,8 @@ function montarEstado_(ss, cfg) {
       })
     },
     anuais: ler('anuais').map((r) => {
-      return { id: txt_(r[0]), nome: txt_(r[1]), valor: num_(r[2]), mes: num_(r[3]), parcelas: num_(r[4]) || 1, reservado: num_(r[5]) || 0 };
+      return { id: txt_(r[0]), nome: txt_(r[1]), valor: num_(r[2]), mes: num_(r[3]), parcelas: num_(r[4]) || 1, reservado: num_(r[5]) || 0,
+        desconta: !/^n[ãa]o$/.test(txt_(r[6]).toLowerCase()) };
     }),
     porquinhos: ler('porquinhos').map((r) => {
       return { id: txt_(r[0]), nome: txt_(r[1]), meta: num_(r[2]) || 0, guardado: num_(r[3]) || 0,
@@ -162,7 +166,7 @@ function escreverTudo_(ss, s) {
     return [id_(i.id), texto_(i.nome), numero_(i.valor), total && rest ? total - rest + 1 : '', total, rest];
   }));
   escreverAba_(ss, 'anuais', lista(s.anuais, 200).map((a) => {
-    return [id_(a.id), texto_(a.nome), numero_(a.valor), numero_(a.mes), numero_(a.parcelas) || 1, numero_(a.reservado) || 0];
+    return [id_(a.id), texto_(a.nome), numero_(a.valor), numero_(a.mes), numero_(a.parcelas) || 1, numero_(a.reservado) || 0, a.desconta === false ? 'não' : 'sim'];
   }));
   escreverAba_(ss, 'porquinhos', lista(s.porquinhos, 200).map((p) => {
     return [id_(p.id), texto_(p.nome), numero_(p.meta) || '', numero_(p.guardado) || 0, mesTxt_(p.ate), numero_(p.mensal), p.exemplo ? 'sim' : ''];
@@ -206,11 +210,14 @@ function definirConfig_(ss, chave, valor) {
 function prepararAba_(ss, nome, cols) {
   let sh = ss.getSheetByName(nome);
   if (!sh) sh = ss.insertSheet(nome);
-  if (!sh.getRange(1, 1).getValue()) {
-    sh.getRange(1, 1, 1, cols.length).setValues([cols.map((c) => { return c[0]; })])
+  const cab = sh.getRange(1, 1, 1, cols.length).getValues()[0];
+  const desde = cab[0] ? cab.findIndex((v) => { return v === '' || v === null; }) : 0;
+  if (desde >= 0) {
+    const novas = cols.slice(desde);
+    sh.getRange(1, desde + 1, 1, novas.length).setValues([novas.map((c) => { return c[0]; })])
       .setFontWeight('bold').setBackground('#0b5a50').setFontColor('#ffffff');
-    sh.setFrozenRows(1);
-    cols.forEach((c, i) => { sh.setColumnWidth(i + 1, c[2]); });
+    if (!desde) sh.setFrozenRows(1);
+    novas.forEach((c, i) => { sh.setColumnWidth(desde + i + 1, c[2]); });
   }
   return sh;
 }

@@ -72,7 +72,7 @@ function carregarPagina() {
   assert.ok(logica.includes('function resumo(') && cripto.includes('function decifrar('), 'trechos da página encontrados');
   const ctx = vm.createContext({ console, Intl, URL, crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob });
   vm.runInContext(`var window = this, localStorage; (function(){ ${logica}${cripto}
-    this.pg = { estadoInicial, normalizar, resumo, avancarMes, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
+    this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
@@ -194,6 +194,35 @@ test('fechar o mês desconta parcelas, quita o que acabou e enche os porquinhos'
   assert.deepEqual(Array.from(estado.quitadas, (q) => q.nome), ['Curso']);
 });
 
+test('gasto anual fora do saldo não pesa no mês nem soma ao que já foi separado', () => {
+  const s = exemplo();
+  assert.equal(s.anuais[1].desconta, true);
+  s.anuais[1].desconta = false;
+  assert.equal(pg.resumo(s).anuais, 0);
+  assert.equal(pg.resumo(s).livre, 1510);
+  assert.equal(pg.avancarMes(s, true).estado.anuais[1].reservado, 0);
+  s.anuais[0].desconta = false;
+  s.mesRef = '2027-03';
+  assert.equal(pg.resumo(s).anuais, 0);
+  assert.equal(pg.normalizar({ salario: 1, contas: [], anuais: [{ nome: 'x', desconta: 'não' }] }).anuais[0].desconta, true);
+});
+
+test('mês do Bolso: segue o calendário ou vira no dia em que a fatura fecha', () => {
+  const ciclo = (fech, a, m, d) => { const c = pg.cicloDoBolso(fech, new Date(a, m - 1, d)); return [c.mes, pg.diasDoCiclo(c, new Date(a, m - 1, d)).restantes]; };
+  assert.deepEqual(ciclo(null, 2026, 11, 30), ['2026-11', 1]);
+  assert.deepEqual(ciclo(null, 2026, 11, 1), ['2026-11', 30]);
+  assert.deepEqual(ciclo(4, 2026, 11, 30), ['2026-11', 4]);
+  assert.deepEqual(ciclo(4, 2026, 12, 3), ['2026-11', 1]);
+  assert.deepEqual(ciclo(4, 2026, 12, 4), ['2026-12', 31]);
+  assert.deepEqual(ciclo(4, 2027, 1, 2), ['2026-12', 2]);
+  assert.deepEqual(ciclo(25, 2026, 11, 24), ['2026-11', 1]);
+  assert.deepEqual(ciclo(25, 2026, 11, 25), ['2026-12', 30]);
+  assert.deepEqual(ciclo(31, 2027, 2, 28), ['2027-03', 31]);
+  assert.equal(pg.diasDoCiclo(pg.cicloDoBolso(4, new Date(2026, 10, 30)), new Date(2026, 10, 30)).passados, 26);
+  assert.equal(pg.normalizar({ salario: 1, contas: [], cartao: { fechamento: 4 } }).cartao.fechamento, 4);
+  for (const ruim of [0, 32, -1, '4', null]) assert.equal(pg.normalizar({ salario: 1, contas: [], cartao: { fechamento: ruim } }).cartao.fechamento, null, String(ruim));
+});
+
 test('nome do perfil perde espaços e caracteres de controle', () => {
   assert.equal(pg.normalizar({ salario: 1, contas: [], perfil: { nome: '  <b>Ana</b>\u0000 ' } }).perfil.nome, '<b>Ana</b>');
 });
@@ -293,6 +322,26 @@ test('servidor: cria as abas, devolve os mesmos dados e detecta conflito', () =>
   assert.deepEqual(planilha.getSheets().map((a) => a.nome), ['Contas', 'Cartão', 'Anuais', 'Porquinhos', 'Besteiras', 'Meses', 'Quitadas', 'Config']);
   assert.equal(JSON.stringify(pg.normalizar(srv.carregarDados().estado)), JSON.stringify(pg.normalizar(dados)));
   assert.equal(srv.salvarDados(JSON.stringify(dados), 0).conflito, true);
+});
+
+test('servidor: guarda se o gasto anual desconta do saldo e completa a coluna em planilha antiga', () => {
+  const planilha = criarPlanilha();
+  const srv = carregarServidor(planilha);
+  const dados = exemplo();
+  dados.anuais[1].desconta = false;
+  dados.cartao.fechamento = 4;
+  srv.salvarDados(JSON.stringify(dados), 0);
+  assert.deepEqual(Array.from(srv.carregarDados().estado.anuais, (a) => a.desconta), [true, false]);
+  assert.equal(srv.carregarDados().estado.cartao.fechamento, 4);
+  const aba = planilha.getSheetByName('Anuais');
+  assert.equal(aba.getRange(1, 7).getValue(), 'Desconta do saldo do mês (sim ou não)');
+  for (const k of Object.keys(aba.cel)) if (k.endsWith(',7')) delete aba.cel[k];
+  assert.deepEqual(Array.from(srv.carregarDados().estado.anuais, (a) => a.desconta), [true, true]);
+  aba.cel['3,7'] = 'Nao';
+  assert.equal(srv.carregarDados().estado.anuais[1].desconta, false);
+  srv.salvarDados(JSON.stringify(dados), 1);
+  assert.equal(aba.getRange(1, 7).getValue(), 'Desconta do saldo do mês (sim ou não)');
+  assert.equal(aba.getRange(1, 6).getValue(), 'Já separado (só à vista)');
 });
 
 test('servidor: texto que começa com = + - @ nunca vira fórmula', () => {
