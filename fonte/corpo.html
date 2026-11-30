@@ -157,6 +157,11 @@
         <aside class="grade-col" aria-label="Faturas e limite do cartão">
           <details class="card dobra" data-dobra><summary><h3>Faturas dos próximos meses <small class="muted">(R$)</small></h3><span class="dobra-resumo" id="ctMiniResumo"></span></summary><div class="mini-cols" id="ctMini"></div></details>
           <details class="card dobra" data-dobra>
+            <summary><h3>Fechamento da fatura</h3><span class="dobra-resumo" id="ctFechResumo"></span></summary>
+            <label class="campo-rot"><span class="lbl">Dia em que a fatura fecha</span><span class="cx boxed num"><input type="text" id="inFechamento" data-g="fechamento" data-t="int" inputmode="numeric" maxlength="2" placeholder="fim do mês" aria-describedby="fechDica"></span></label>
+            <p class="hint" id="fechDica">O mês do Bolso vira nesse dia: é quando o botão Fechar o mês fica em destaque. Em branco, ele vira no fim do mês do calendário.</p>
+          </details>
+          <details class="card dobra" data-dobra>
             <summary><h3>Limite</h3><span class="dobra-resumo" id="ctLimiteResumo"></span></summary>
             <label class="campo-rot"><span class="lbl">Limite do cartão</span><span class="cx boxed num"><span>R$</span><input type="text" id="inLimite" data-g="limite" data-t="money" inputmode="decimal" placeholder="opcional"></span></label>
             <div class="ct-limite" id="ctLimite"></div>

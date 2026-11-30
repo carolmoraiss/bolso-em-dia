@@ -15,8 +15,8 @@ Para usar, abra **<https://carolmoraiss.github.io/bolso-em-dia/>** no computador
 
 - **Ver o mês de uma vez**: quanto entra, quanto já está comprometido, quanto fica livre e quanto dá para guardar sem apertar, sempre com uma margem para imprevistos.
 - **Contas e parcelas**: contas fixas, assinaturas e empréstimos, com quantas parcelas faltam e o mês em que cada uma termina.
-- **Cartão de crédito**: compras parceladas, limite usado e a fatura dos próximos meses.
-- **Gastos do ano**: IPVA, licenciamento e seguros, à vista ou parcelados. Para os de pagamento à vista, a página separa um pouco por mês até o vencimento.
+- **Cartão de crédito**: compras parceladas, limite usado, a fatura dos próximos meses e o dia em que a fatura fecha. Com esse dia preenchido, o mês do Bolso vira no fechamento da fatura, e não no fim do mês do calendário.
+- **Gastos do ano**: IPVA, licenciamento e seguros, à vista ou parcelados. Para os de pagamento à vista, a página separa um pouco por mês até o vencimento. Cada gasto tem a opção **Descontar do saldo**: desmarcada, o gasto continua na lista, mas não pesa no saldo do mês nem soma ao que já foi separado. Serve para quando o dinheiro já foi separado por fora.
 - **Porquinhos**: metas com ou sem prazo. A página calcula quanto guardar por mês e avisa quando o ritmo atual não chega a tempo.
 - **Besteiras**: um teto mensal para os gastos pequenos, com anotação rápida pelo botão **Anotar**.
 - **FGTS**: para quem tem carteira assinada. Calcula o depósito do mês, o 13º, o adicional de férias e o rendimento de 3% ao ano mais a TR, atualiza o saldo a cada mês fechado e mostra uma estimativa para os próximos 3 anos.
