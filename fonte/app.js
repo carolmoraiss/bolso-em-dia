@@ -309,7 +309,7 @@ function resumo(s){
     parcelados, devo, gastoBesteira, totalSaidas:r2(obrigatorio + besteira + porquinhos) };
 }
 
-function avancarMes(s, somarPorquinhos){
+function avancarMes(s, somarPorquinhos, somarRendimento){
   const r = resumo(s);
   const n = JSON.parse(JSON.stringify(s));
   const eventos = [];
@@ -331,12 +331,13 @@ function avancarMes(s, somarPorquinhos){
     if (a.mes === m) { eventos.push({ tipo:'anual', nome:a.nome, valor:a.valor }); a.reservado = 0; }
     else a.reservado = r2((a.reservado || 0) + descontoAnual(a, s.mesRef));
   });
+  let rendeu = 0;
   n.porquinhos.forEach((p) => {
-    const ap = aportePorquinho(p, s.mesRef);
-    if (somarPorquinhos && ap > 0) {
-      p.guardado = r2((p.guardado || 0) + ap);
-      if (p.meta > 0 && faltaPorquinho(p) === 0) eventos.push({ tipo:'meta', nome:p.nome, valor:p.meta });
-    }
+    const ap = aportePorquinho(p, s.mesRef), faltava = faltaPorquinho(p);
+    const rd = somarRendimento ? rendimentoPorquinho(p, s.taxas, s.fgts.tr) : null, extra = rd && !rd.falta && rd.mes > 0 ? rd.mes : 0;
+    if (extra) { p.guardado = r2((p.guardado || 0) + extra); rendeu = r2(rendeu + extra); }
+    if (somarPorquinhos && ap > 0) p.guardado = r2((p.guardado || 0) + ap);
+    if (p.meta > 0 && faltava > 0 && faltaPorquinho(p) === 0) eventos.push({ tipo:'meta', nome:p.nome, valor:p.meta });
   });
   n.historico.push({ mes:s.mesRef, salario:r.salario, obrigatorio:r.obrigatorio, cartao:r.cartao, anuais:r.anuais,
     porquinhos:somarPorquinhos ? r.porquinhos : 0, teto:r.besteira, besteira:r.gastoBesteira, livre:r.livre });
@@ -344,14 +345,14 @@ function avancarMes(s, somarPorquinhos){
   const fgts = n.fgts.ativo ? fgtsMes(s, s.mesRef) : null;
   if (fgts) n.fgts.saldo = fgts.saldoFinal;
   n.mesRef = somarMes(s.mesRef, 1);
-  return { estado:n, eventos, resumo:r, fgts };
+  return { estado:n, eventos, resumo:r, fgts, rendeu };
 }
 
 function projetar(s, meses){
   const out = [];
   let cur = s;
   for (let i = 0; i < meses; i++) {
-    const passo = avancarMes(cur, true);
+    const passo = avancarMes(cur, true, true);
     out.push({ mes:cur.mesRef, r:passo.resumo, eventos:passo.eventos });
     cur = passo.estado;
   }
@@ -1570,7 +1571,7 @@ function confirmar(titulo, texto, rotuloOk, rotuloNao){
 }
 
 function abrirFechar(){
-  const prox = somarMes(S.mesRef, 1), sim = avancarMes(S, true), itens = [];
+  const prox = somarMes(S.mesRef, 1), sim = avancarMes(S, true, true), itens = [];
   const parc = S.contas.concat(S.cartao.itens).filter((x) => { return x.parcelas; });
   if (parc.length) itens.push('Desconta uma parcela de ' + parc.length + (parc.length === 1 ? ' item parcelado.' : ' itens parcelados.'));
   sim.eventos.forEach((e) => {
@@ -1588,13 +1589,16 @@ function abrirFechar(){
   $('#dfPorqRot').hidden = R.porquinhos <= 0;
   $('#dfPorqRot span').textContent = 'Guardei ' + brl(R.porquinhos) + ' nos porquinhos este mês (somar em cada um)';
   $('#dfPorq').checked = true;
+  $('#dfRendeRot').hidden = !(sim.rendeu > 0);
+  $('#dfRendeRot span').textContent = 'Somar o rendimento estimado do mês: cerca de ' + brl(sim.rendeu) + ' nos porquinhos';
+  $('#dfRende').checked = true;
   const d = $('#dlgFechar');
-  if (typeof d.showModal !== 'function') { if (window.confirm('Fechar ' + rotuloMesLongo(S.mesRef) + '?')) aplicarFechamento(true); return; }
+  if (typeof d.showModal !== 'function') { if (window.confirm('Fechar ' + rotuloMesLongo(S.mesRef) + '?')) aplicarFechamento(true, true); return; }
   d.returnValue = ''; d.showModal();
-  esperarResposta(d).then((v) => { if (v === 'ok') aplicarFechamento($('#dfPorq').checked); });
+  esperarResposta(d).then((v) => { if (v === 'ok') aplicarFechamento($('#dfPorq').checked, !$('#dfRendeRot').hidden && $('#dfRende').checked); });
 }
-function aplicarFechamento(somar){
-  const foto = JSON.stringify(S), passo = avancarMes(S, somar);
+function aplicarFechamento(somar, rendimento){
+  const foto = JSON.stringify(S), passo = avancarMes(S, somar, rendimento);
   S = passo.estado;
   render(true);
   const vitorias = passo.eventos.filter((e) => e.tipo === 'quitou' || e.tipo === 'meta').map((e) => e.nome);
@@ -1724,7 +1728,7 @@ document.addEventListener('click', (e) => {
     if (!ok) return;
     let vitorias = 0;
     comDesfazer('Pronto. Agora é ' + rotuloMesLongo(somarMes(S.mesRef, n)) + '.', () => {
-      for (let i = 0; i < n; i++) { const passo = avancarMes(S, true); vitorias += passo.eventos.filter((ev) => ev.tipo === 'quitou' || ev.tipo === 'meta').length; S = passo.estado; }
+      for (let i = 0; i < n; i++) { const passo = avancarMes(S, true, true); vitorias += passo.eventos.filter((ev) => ev.tipo === 'quitou' || ev.tipo === 'meta').length; S = passo.estado; }
     });
     if (vitorias) { mov.confete($('.hero-card')); momento = { ate:Date.now() + 10000, humor:'festa', texto:'Uhul! Teve dívida quitada ou meta batida nesses meses.' }; renderDica(); setTimeout(renderDica, 10100); }
   });
