@@ -2,7 +2,11 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
-CLASP=(npx --yes @google/clasp@3.4.1)
+CLASP_DIR=ferramentas/clasp
+echo "Preparando o clasp (versão e dependências travadas em $CLASP_DIR/package-lock.json)..."
+npm ci --prefix "$CLASP_DIR" --ignore-scripts --no-audit --no-fund >/dev/null
+CLASP=("$CLASP_DIR/node_modules/.bin/clasp")
+[ -n "${CLASP_USUARIO:-}" ] && CLASP+=(--user "$CLASP_USUARIO")
 [ -f "$HOME/.clasprc.json" ] && chmod 600 "$HOME/.clasprc.json"
 
 if [ -f .clasp.json ] || [ -f app/.clasp.json ]; then
@@ -35,5 +39,5 @@ if [ -n "$ID" ]; then
   echo "Na primeira vez o Google pede autorização: Revisar permissões > sua conta > Avançado > Acessar Bolso em Dia > Permitir."
 else
   echo "Publicado, mas não consegui ler o código da implantação na saída acima."
-  echo "Rode:  npx --yes @google/clasp@3.4.1 list-deployments   e use o ID que começa com AKfy."
+  echo "Rode:  ${CLASP[*]} list-deployments   e use o ID que começa com AKfy."
 fi
