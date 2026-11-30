@@ -73,7 +73,7 @@ function carregarPagina() {
   assert.ok(logica.includes('function resumo(') && cripto.includes('function decifrar('), 'trechos da página encontrados');
   const ctx = vm.createContext({ console, Intl, URL, crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, Blob, DecompressionStream });
   vm.runInContext(`var window = this, localStorage; (function(){ ${logica}${cripto}
-    this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, lerZip, abasDoXlsx, estadoDaPlanilha, ehPlanilhaDoBolso, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
+    this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, lerTaxaBcb, urlBcb, lerZip, abasDoXlsx, estadoDaPlanilha, ehPlanilhaDoBolso, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
@@ -146,7 +146,7 @@ function exemplo() {
       { id: 'p2', nome: 'Reserva', meta: 0, guardado: 0, ate: null, mensal: 150 }
     ],
     besteira: { teto: 300, gastos: [{ id: 'b1', data: '2027-01-05', desc: 'Café', cat: 'lanche', valor: 25, mes: '2027-01' }] },
-    historico: [], quitadas: [], taxas: { cdi: 13.65, ipca: 4.63 },
+    historico: [], quitadas: [], taxas: { cdi: 13.65, ipca: 4.63, cdiEm: '2026-11-27', ipcaEm: '2026-10-01', buscadoEm: '2026-11-30' },
     fgts: { ativo: true, saldo: 10000, bruto: 5000, aliquota: 8, tr: 0.15, decimo: true, ferias: 3 }
   });
 }
@@ -293,7 +293,20 @@ test('porquinho: guarda onde está e estima quanto rende em cada aplicação', (
   assert.equal(n.porquinhos[0].taxa, null);
   assert.equal(n.porquinhos[1].aplicacao, '');
   assert.equal(n.porquinhos[1].taxa, null);
-  assert.deepEqual({ ...n.taxas }, { cdi: null, ipca: null });
+  assert.deepEqual({ ...n.taxas }, { cdi: null, ipca: null, cdiEm: '', ipcaEm: '', buscadoEm: '' });
+});
+
+test('taxas do Banco Central: só aceita a resposta no formato da série', () => {
+  assert.equal(pg.urlBcb(4389), 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.4389/dados/ultimos/1?formato=json');
+  assert.deepEqual({ ...pg.lerTaxaBcb([{ data: '27/11/2026', valor: '13.65' }]) }, { valor: 13.65, data: '2026-11-27' });
+  assert.deepEqual({ ...pg.lerTaxaBcb([{ data: '01/10/2026', valor: '4.63' }]) }, { valor: 4.63, data: '2026-10-01' });
+  for (const ruim of [null, {}, [], [{}], [{ data: '27/11/2026', valor: 13.65 }], [{ data: '2026-11-27', valor: '13.65' }],
+    [{ data: '27/11/2026', valor: '<b>1</b>' }], [{ data: '27/11/2026', valor: '0' }], [{ data: '27/11/2026', valor: '150' }],
+    [{ data: '27/11/2026', valor: '1e3' }], [{ data: '27/11/2026', valor: '13.65' }, { data: '28/11/2026', valor: '13.65' }]]) {
+    assert.equal(pg.lerTaxaBcb(ruim), null, JSON.stringify(ruim));
+  }
+  const n = pg.normalizar({ salario: 1, contas: [], taxas: { cdi: 13.65, cdiEm: '27/11/2026', ipcaEm: '<x>', buscadoEm: '2026-11-30' } });
+  assert.deepEqual({ ...n.taxas }, { cdi: 13.65, ipca: null, cdiEm: '', ipcaEm: '', buscadoEm: '2026-11-30' });
 });
 
 test('nome do perfil perde espaços e caracteres de controle', () => {

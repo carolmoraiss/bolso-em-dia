@@ -327,6 +327,8 @@ h1{margin:0;font-family:var(--font-display);font-weight:750;font-size:clamp(1.35
 .porq-onde > :first-child{grid-column:1/-1}
 .porq-rende{display:grid;gap:2px}
 .porq-rende p{margin:0;font-size:.86rem}
+.taxas-fonte{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-top:10px}
+.taxas-fonte .hint{margin:0}
 
 .porq-res{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .porq-num{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}

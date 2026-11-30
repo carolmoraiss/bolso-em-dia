@@ -38,7 +38,10 @@ const CONFIG = [
   ['fgtsFerias', 'Mês das férias (1 a 12), para o adicional de 1/3.', INTEIRO],
   ['diaFechamento', 'Dia em que a fatura do cartão fecha (1 a 31). Em branco, o mês vira no fim do calendário.', INTEIRO],
   ['cdi', 'CDI ao ano, em %, para estimar o rendimento dos porquinhos.', TAXA],
-  ['ipca', 'IPCA em 12 meses, em %, para estimar o rendimento dos porquinhos.', TAXA]
+  ['ipca', 'IPCA em 12 meses, em %, para estimar o rendimento dos porquinhos.', TAXA],
+  ['cdiEm', 'Data do CDI no Banco Central (AAAA-MM-DD). Em branco: digitado à mão.', TEXTO],
+  ['ipcaEm', 'Mês do IPCA no Banco Central (AAAA-MM-DD). Em branco: digitado à mão.', TEXTO],
+  ['taxasBuscadasEm', 'Última consulta das taxas ao Banco Central (AAAA-MM-DD).', TEXTO]
 ];
 
 function doGet() {
@@ -74,7 +77,8 @@ function salvarDados(json, versaoBase) {
       nome: texto_((s.perfil || {}).nome, 60), criadoEm: dataTxt_((s.perfil || {}).criadoEm),
       fgtsAtivo: fg.ativo === true ? 'sim' : 'não', fgtsSaldo: numero_(fg.saldo), fgtsBruto: numero_(fg.bruto), fgtsDeposito: numero_(fg.aliquota),
       fgtsTR: numero_(fg.tr), fgts13: fg.decimo === false ? 'não' : 'sim', fgtsFerias: numero_(fg.ferias),
-      diaFechamento: numero_((s.cartao || {}).fechamento), cdi: numero_((s.taxas || {}).cdi), ipca: numero_((s.taxas || {}).ipca)
+      diaFechamento: numero_((s.cartao || {}).fechamento), cdi: numero_((s.taxas || {}).cdi), ipca: numero_((s.taxas || {}).ipca),
+      cdiEm: dataTxt_((s.taxas || {}).cdiEm), ipcaEm: dataTxt_((s.taxas || {}).ipcaEm), taxasBuscadasEm: dataTxt_((s.taxas || {}).buscadoEm)
     });
     limparAbaPadrao_(ss);
     return { ok: true, versao: atual + 1, atualizadoEm: quando, planilhaUrl: ss.getUrl() };
@@ -129,7 +133,8 @@ function montarEstado_(ss, cfg) {
         ate: txt_(r[4], 'yyyy-MM') || null, mensal: num_(r[5]), exemplo: txt_(r[6]).toLowerCase() === 'sim',
         onde: txt_(r[7]), aplicacao: txt_(r[8]) ? chave_(r[8], APLICACOES) : '', taxa: num_(r[9]) };
     }),
-    taxas: { cdi: num_(cfg.cdi), ipca: num_(cfg.ipca) },
+    taxas: { cdi: num_(cfg.cdi), ipca: num_(cfg.ipca), cdiEm: txt_(cfg.cdiEm, 'yyyy-MM-dd'), ipcaEm: txt_(cfg.ipcaEm, 'yyyy-MM-dd'),
+      buscadoEm: txt_(cfg.taxasBuscadasEm, 'yyyy-MM-dd') },
     besteira: {
       teto: num_(cfg.tetoBesteira) || 0,
       gastos: ler('besteiras').map((r) => {
