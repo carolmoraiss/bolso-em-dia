@@ -178,7 +178,7 @@
               <label class="campo-rot"><span class="lbl">Descrição</span><span class="cx boxed"><input type="text" id="fcNome" placeholder="Ex.: Shopee, ingresso, farmácia"></span></label>
               <label class="campo-rot"><span class="lbl">Valor da parcela</span><span class="cx boxed num"><span>R$</span><input type="text" id="fcValor" inputmode="decimal" placeholder="0,00"></span></label>
               <label class="campo-rot"><span class="lbl">Parcela atual</span><span class="cx boxed num"><input type="text" id="fcAtual" inputmode="numeric" placeholder="1"></span></label>
-              <label class="campo-rot"><span class="lbl">De quantas</span><span class="cx boxed num"><input type="text" id="fcTotal" inputmode="numeric" placeholder="todo mês"></span></label>
+              <label class="campo-rot"><span class="lbl">De quantas</span><span class="cx boxed num"><input type="text" id="fcTotal" inputmode="numeric" enterkeyhint="done" placeholder="todo mês"></span></label>
               <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Lançar</button>
             </div>
             <p class="hint" id="fcPreview"></p>
@@ -271,7 +271,7 @@
           <h3>Anotar besteira</h3>
           <div class="form-grid">
             <label class="campo-rot"><span class="lbl">O que foi</span><span class="cx boxed"><input type="text" id="fbDesc" placeholder="Ex.: açaí, lanche, delivery"></span></label>
-            <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fbValor" inputmode="decimal" placeholder="0,00"></span></label>
+            <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fbValor" inputmode="decimal" enterkeyhint="done" placeholder="0,00"></span></label>
           </div>
           <fieldset class="chips"><legend class="lbl">Tipo</legend><div class="chips-lista" id="fbCats"></div></fieldset>
           <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Anotar</button>
@@ -396,7 +396,7 @@
     </div>
     <form id="formAnotar" class="anotar-form" autocomplete="off">
       <label class="campo-rot"><span class="lbl" id="anValorRot">Quanto foi</span><span class="cx boxed num grande"><span>R$</span><input type="text" id="anValor" inputmode="decimal" placeholder="0,00"></span></label>
-      <label class="campo-rot"><span class="lbl" id="anNomeRot">O que foi</span><span class="cx boxed"><input type="text" id="anNome" maxlength="120" placeholder="Ex.: açaí, lanche, delivery"></span></label>
+      <label class="campo-rot"><span class="lbl" id="anNomeRot">O que foi</span><span class="cx boxed"><input type="text" id="anNome" maxlength="120" enterkeyhint="done" placeholder="Ex.: açaí, lanche, delivery"></span></label>
       <fieldset class="chips" data-so="besteira"><legend class="lbl">Tipo</legend><div class="chips-lista" id="anCats"></div></fieldset>
       <div class="form-grid" data-so="cartao" hidden>
         <label class="campo-rot"><span class="lbl">Parcela atual</span><span class="cx boxed num"><input type="text" id="anParcAtual" inputmode="numeric" placeholder="1"></span></label>
@@ -420,6 +420,7 @@
     <h2 id="dftTit">Conferir a fatura</h2>
     <p class="hint" id="dftResumo"></p>
     <p class="fat-aviso" id="dftAviso" hidden></p>
+    <label class="check" id="dftOutroMesRot" hidden><input type="checkbox" id="dftOutroMes"><span id="dftOutroMesTxt"></span></label>
     <details class="card dobra fat-mapa" data-dobra>
       <summary><h3>Como eu li o arquivo</h3><span class="dobra-resumo" id="dftMapaResumo"></span></summary>
       <p class="hint">Se eu errei alguma coluna, corrija aqui e a lista abaixo se refaz. Vale para qualquer banco, mesmo um que eu nunca tenha visto.</p>
@@ -436,7 +437,6 @@
     <label class="check"><input type="checkbox" id="dftJuntar"><span>Juntar as compras à vista num item só por cartão</span></label>
     <div class="fat-lista" id="dftLista"></div>
     <label class="check" id="dftLimparRot" hidden><input type="checkbox" id="dftLimpar"><span id="dftLimparTxt"></span></label>
-    <label class="check" id="dftOutroMesRot" hidden><input type="checkbox" id="dftOutroMes"><span id="dftOutroMesTxt"></span></label>
     <div class="dlg-acoes">
       <button class="btn" value="cancel" type="submit">Cancelar</button>
       <button class="btn btn-primary" value="ok" type="submit" id="dftOk">Lançar no cartão</button>
@@ -490,8 +490,8 @@
   <form method="dialog" class="dlg" id="formSenha" autocomplete="off">
     <h2 id="dsTit">Senha do backup</h2>
     <p id="dsTxt"></p>
-    <label class="campo-rot"><span class="lbl">Senha</span><span class="cx boxed"><input type="password" id="dsSenha" autocomplete="new-password" spellcheck="false"></span></label>
-    <label class="campo-rot" id="dsConfRot"><span class="lbl">Repita a senha</span><span class="cx boxed"><input type="password" id="dsConf" autocomplete="new-password" spellcheck="false"></span></label>
+    <label class="campo-rot"><span class="lbl">Senha</span><span class="cx boxed"><input type="password" id="dsSenha" autocomplete="new-password" enterkeyhint="done" spellcheck="false"></span></label>
+    <label class="campo-rot" id="dsConfRot"><span class="lbl">Repita a senha</span><span class="cx boxed"><input type="password" id="dsConf" autocomplete="new-password" enterkeyhint="done" spellcheck="false"></span></label>
     <p class="erro-senha" id="dsErro" role="alert"></p>
     <div class="dlg-acoes">
       <button class="btn" value="cancel" type="submit">Cancelar</button>
@@ -507,7 +507,7 @@
     <h2 id="bvTit">Oi! Eu sou o Tostão</h2>
     <p class="hint">Vou te ajudar a organizar o mês. Para começar, só preciso de duas coisas. O resto você preenche aos poucos, quando quiser.</p>
     <label class="campo-rot"><span class="lbl">Como você quer ser chamado?</span><span class="cx boxed"><input type="text" id="bvNome" maxlength="60" autocomplete="given-name" placeholder="Seu nome"></span></label>
-    <label class="campo-rot"><span class="lbl">Quanto você recebe por mês, já com descontos?</span><span class="cx boxed num"><span>R$</span><input type="text" id="bvSalario" inputmode="decimal" placeholder="0,00"></span></label>
+    <label class="campo-rot"><span class="lbl">Quanto você recebe por mês, já com descontos?</span><span class="cx boxed num"><span>R$</span><input type="text" id="bvSalario" inputmode="decimal" enterkeyhint="done" placeholder="0,00"></span></label>
     <p class="erro-senha" id="bvErro" role="alert"></p>
     <div class="dlg-acoes">
       <button class="btn" type="button" id="bvImportar">Tenho um backup</button>
@@ -526,7 +526,7 @@
       <label class="onde-op"><input type="radio" name="onde" value="google"><span><b>Na minha planilha do Google</b><small>Sincroniza computador e celular. Precisa do Bolso em Dia instalado na sua conta Google.</small></span></label>
     </div>
     <div class="onde-google" id="ondeGoogle">
-      <label class="campo-rot"><span class="lbl">Link do seu Bolso em Dia no Google</span><span class="cx boxed"><input type="text" id="ondeLink" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></span></label>
+      <label class="campo-rot"><span class="lbl">Link do seu Bolso em Dia no Google</span><span class="cx boxed"><input type="text" id="ondeLink" inputmode="url" enterkeyhint="done" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></span></label>
       <p class="hint">É o endereço que termina em <b>/exec</b>, o mesmo que você abre no celular. Ainda não tem? <a href="https://github.com/carolmoraiss/bolso-em-dia#no-google-sincronizado" target="_blank" rel="noopener noreferrer">Veja como instalar</a>.</p>
     </div>
     <label class="check" id="ondeLevarRot"><input type="checkbox" id="ondeLevar" checked><span id="ondeLevarTxt"></span></label>
