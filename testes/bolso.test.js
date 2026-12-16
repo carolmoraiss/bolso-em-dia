@@ -487,6 +487,37 @@ test('importar: a planilha baixada do Google em .xlsx volta com os mesmos dados'
   await assert.rejects(pg.abasDoXlsx(bomba), /grande demais/);
 });
 
+const XML_PATOLOGICO = 1024 * 1024;
+const TEMPO_PATOLOGICO = 3000;
+
+test('importar: planilha com XML sem fechamento não trava a leitura', async () => {
+  const encher = (pedaco) => pedaco.repeat(Math.ceil(XML_PATOLOGICO / pedaco.length));
+  const folha = (corpo) => `<worksheet><sheetData>${corpo}</sheetData></worksheet>`;
+  const montar = (compartilhadas, corpo) => zipar([
+    ['xl/workbook.xml', '<workbook><sheets><sheet name="Config" r:id="rId1"/></sheets></workbook>', true],
+    ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>', false],
+    ['xl/sharedStrings.xml', `<sst>${compartilhadas}</sst>`, true],
+    ['xl/worksheets/sheet1.xml', folha(corpo), true]
+  ]);
+  const medir = async (buf) => { const t0 = Date.now(); const abas = await pg.abasDoXlsx(buf); return { ms: Date.now() - t0, abas }; };
+
+  const si = await medir(montar(encher('<si>'), ''));
+  assert.ok(si.ms < TEMPO_PATOLOGICO, `texto compartilhado sem fechamento: ${si.ms} ms`);
+  assert.equal(JSON.stringify(si.abas.Config), '[]');
+
+  const linha = await medir(montar('', encher('<row ></row')));
+  assert.ok(linha.ms < TEMPO_PATOLOGICO, `linha sem fechamento: ${linha.ms} ms`);
+  assert.equal(JSON.stringify(linha.abas.Config), '[]');
+
+  const atributo = await medir(montar('', `<row a="${'b'.repeat(XML_PATOLOGICO)}></row>`));
+  assert.ok(atributo.ms < TEMPO_PATOLOGICO, `atributo com aspa aberta: ${atributo.ms} ms`);
+  assert.equal(JSON.stringify(atributo.abas.Config), '[[]]');
+
+  const celula = await medir(montar('', `<row r="1"><c r="A1">${encher('<v>')}</c></row>`));
+  assert.ok(celula.ms < TEMPO_PATOLOGICO, `valor sem fechamento: ${celula.ms} ms`);
+  assert.equal(JSON.stringify(celula.abas.Config), '[[""]]');
+});
+
 test('importar: datas que o Sheets virou número voltam para AAAA-MM', () => {
   const s = pg.estadoDaPlanilha({ Config: [['Chave', 'Valor'], ['mesRef', 46357], ['salario', '4.000,00']], Contas: [['ID']],
     Porquinhos: [['ID'], ['p1', 'Viagem', 3000, 600, 46722, '', '', 'Banco', 'CDB pós-fixado', 110]] });
