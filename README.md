@@ -329,4 +329,14 @@ Todo pull request roda o workflow `verificar.yml`. A cada merge na `main`, o `pa
 - **A página abriu nas boas-vindas, mas eu já tinha dados:** use **Tenho um backup** e escolha o arquivo exportado (`.json`) ou a planilha baixada (`.xlsx`).
 - **As taxas não atualizaram:** a consulta ao Banco Central tenta de novo sozinha; use **Atualizar agora** em **Porquinhos › Taxas de referência**, ou digite o valor.
 
+## 📜 Licença
+
+Copyright (C) 2026 Carol Morais
+
+Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da **Licença Pública Geral GNU**, conforme publicada pela Free Software Foundation, na versão 3 da licença ou (a seu critério) qualquer versão posterior.
+
+Este programa é distribuído na esperança de que seja útil, mas **SEM NENHUMA GARANTIA**, nem mesmo a garantia implícita de COMERCIALIZAÇÃO ou ADEQUAÇÃO A UMA FINALIDADE ESPECÍFICA. Veja a [Licença Pública Geral GNU](LICENSE) para mais detalhes.
+
+Na prática: você pode usar, estudar, alterar e redistribuir o Bolso em Dia à vontade, inclusive em empresa. A única condição é que, se publicar uma versão alterada, ela também saia sob a GPL-3.0, com o código aberto. O texto completo está em [`LICENSE`](LICENSE).
+
 <p align="center"><sub>Feito com 💚 e muito cafezinho. O Tostão agradece cada real guardado.</sub></p>
