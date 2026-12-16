@@ -133,7 +133,7 @@ function resumoDados(s){
 }
 
 const DADOS_ATUAL = 5;
-const SCORE_MAX = 1000, SCORE_DIAS = 90;
+const SCORE_MAX = 1000, SCORE_DIAS = 90, MESES_RITMO = 6;
 const SCORE_FAIXAS = [[300, 'bad', 'baixo'], [500, 'warn', 'regular'], [700, 'ok', 'bom'], [1001, 'ok', 'muito bom']];
 function faixaDoScore(v){ return SCORE_FAIXAS.filter((f) => { return v < f[0]; })[0] || SCORE_FAIXAS[SCORE_FAIXAS.length - 1]; }
 function totalNegativadas(s){ return soma(s.negativadas.map((d) => { return d.valor; })); }
@@ -154,7 +154,7 @@ function estadoInicial(){
   return {
     v:1, dados:DADOS_ATUAL, mesRef:mesHoje(), salario:0, margem:10,
     perfil:{ nome:'', criadoEm:hojeISO() },
-    contas:[], cartao:{ limite:null, itens:[] }, anuais:[], porquinhos:[], taxas:{ cdi:null, ipca:null, cdiEm:'', ipcaEm:'', buscadoEm:'' },
+    contas:[], cartao:{ limite:null, fechamento:null, itens:[] }, anuais:[], porquinhos:[], taxas:{ cdi:null, ipca:null, cdiEm:'', ipcaEm:'', buscadoEm:'' },
     besteira:{ teto:0, gastos:[] }, historico:[], quitadas:[], importacoes:[], score:{ valor:null, em:'' }, negativadas:[],
     fgts:{ ativo:false, saldo:0, bruto:0, aliquota:8, tr:FGTS_TR_PADRAO, decimo:true, ferias:null }
   };
@@ -194,7 +194,7 @@ function normalizar(o){
       return { mes:h.mes, salario:n(h.salario) || 0, obrigatorio:n(h.obrigatorio) || 0, cartao:n(h.cartao) || 0, anuais:n(h.anuais) || 0, porquinhos:n(h.porquinhos) || 0, teto:n(h.teto) || 0, besteira:n(h.besteira) || 0, livre:n(h.livre) || 0 };
     }),
     quitadas:arr(o.quitadas, 600).filter((q) => { return q.nome != null && okMes(q.mes); }).map((q) => { return { nome:txt(q.nome), mes:q.mes, onde:q.onde === 'Cartão' ? 'Cartão' : 'Conta' }; }),
-    score:{ valor:(n(sc.valor) >= 0 && sc.valor <= SCORE_MAX) ? Math.round(sc.valor) : null, em:okData(sc.em) },
+    score:{ valor:(n(sc.valor) != null && sc.valor >= 0 && sc.valor <= SCORE_MAX) ? Math.round(sc.valor) : null, em:okData(sc.em) },
     negativadas:arr(o.negativadas, 100).map((x) => { return { id:okId(x.id), nome:txt(x.nome, 80), valor:Math.max(0, n(x.valor) || 0), em:okData(x.em) }; }),
     importacoes:arr(o.importacoes, IMPORT_MAX).map((im) => {
       return { id:okId(im.id), em:okData(im.em), hora:/^\d{2}:\d{2}$/.test(im.hora) ? im.hora : '', arquivo:txt(im.arquivo, 120), mes:okMes(im.mes) ? im.mes : '',
@@ -231,6 +231,8 @@ function carregarPrefs(){
 }
 function salvarPrefs(){ local.gravar(CHAVE_PREFS, JSON.stringify(PREFS)); }
 
+function parcelasRestantes(atual, total){ return total ? total - Math.min(atual || 1, total) + 1 : null; }
+function parcelaAtual(i){ return i.total && i.parcelas ? i.total - i.parcelas + 1 : null; }
 function mesesAteVencer(mesVenc, ref){ return ((mesVenc - mesNum(ref) + 12) % 12) + 1; }
 function indiceParcelaAnual(a, ref){ return (mesNum(ref) - a.mes + 12) % 12; }
 function aporteAnual(a, ref){
@@ -294,12 +296,6 @@ function fgtsPorAno(proj){
   return [0, 1, 2].map((k) => proj.slice(k * 12, k * 12 + 12)).filter((f) => f.length).map((f) => {
     return { ate:f[f.length - 1].mes, deposito:soma(f.map((p) => p.deposito)), rendimento:soma(f.map((p) => p.rendimento)), saldo:f[f.length - 1].saldoFinal };
   });
-}
-function tabelaFgtsHTML(proj){
-  const anos = fgtsPorAno(proj), fim = proj[proj.length - 1];
-  return tabela([{ t:'Período' }, { t:'Depósitos', n:1 }, { t:'Rendimento', n:1 }, { t:'Saldo no fim', n:1 }],
-    anos.map((x, k) => [`${k + 1}º ano <small class="muted">até ${rotuloMes(x.ate)}</small>`, brl(x.deposito), brl(x.rendimento), brl(x.saldo)]),
-    ['Total em ' + anos.length + (anos.length > 1 ? ' anos' : ' ano'), brl(soma(anos.map((x) => x.deposito))), brl(soma(anos.map((x) => x.rendimento))), brl(fim.saldoFinal)]);
 }
 
 function resumo(s){
@@ -378,9 +374,9 @@ function projetar(s, meses){
   return out;
 }
 
-function ritmoAnualBesteira(){
-  const hist = S.historico.filter((h) => { return h.besteira != null; }).slice(-6);
-  const base = hist.length ? soma(hist.map((h) => { return h.besteira; })) / hist.length : R.gastoBesteira;
+function ritmoAnualBesteira(s, r){
+  const hist = s.historico.filter((h) => { return h.besteira != null; }).slice(-MESES_RITMO);
+  const base = hist.length ? soma(hist.map((h) => { return h.besteira; })) / hist.length : r.gastoBesteira;
   return { valor:r2(base * 12), media:hist.length > 0 };
 }
 
@@ -449,18 +445,39 @@ function xmlTexto(s){
     return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : '';
   });
 }
-function xmlAtributos(s){ const o = Object.create(null); String(s).replace(/([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = xmlTexto(v); return ''; }); return o; }
-function xmlTs(s){ return (String(s).replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').match(/<(?:\w+:)?t\b[^>]*>[\s\S]*?<\/(?:\w+:)?t>|<(?:\w+:)?t\b[^>]*\/>/g) || [])
-  .map((t) => { return xmlTexto(t.replace(/^<[^>]*>/, '').replace(/<\/[^>]*>$/, '').replace(/^<[^>]*\/>$/, '')); }).join(''); }
+function xmlAtributos(s){ const o = Object.create(null); String(s).replace(/(?:^|[\s/])([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = xmlTexto(v); return ''; }); return o; }
+function varrerXml(xml, nome, aoBloco){
+  const s = String(xml), abre = new RegExp('<(?:\\w+:)?' + nome + '(?=[\\s/>])', 'g'), fecha = new RegExp('</(?:\\w+:)?' + nome + '>', 'g');
+  for (let m = abre.exec(s); m; m = abre.exec(s)) {
+    const fimAbre = s.indexOf('>', abre.lastIndex);
+    if (fimAbre < 0) return;
+    const atr = s.slice(abre.lastIndex, fimAbre);
+    abre.lastIndex = fimAbre + 1;
+    if (atr.charAt(atr.length - 1) === '/') { aoBloco(atr.slice(0, -1), '', m.index, abre.lastIndex); continue; }
+    fecha.lastIndex = abre.lastIndex;
+    const f = fecha.exec(s);
+    if (!f) return;
+    aoBloco(atr, s.slice(abre.lastIndex, f.index), m.index, fecha.lastIndex);
+    abre.lastIndex = fecha.lastIndex;
+  }
+}
+function blocosXml(xml, nome){ const o = []; varrerXml(xml, nome, (atr, dentro) => { o.push([atr, dentro]); }); return o; }
+function semBlocos(xml, nome){
+  const s = String(xml), fora = [];
+  let corte = 0;
+  varrerXml(s, nome, (atr, dentro, ini, apos) => { fora.push(s.slice(corte, ini)); corte = apos; });
+  return fora.length ? fora.join('') + s.slice(corte) : s;
+}
+function xmlTs(s){ return blocosXml(semBlocos(s, 'rPh'), 't').map(([, dentro]) => { return xmlTexto(dentro); }).join(''); }
 function colunaXlsx(ref){ let c = 0; for (const ch of String(ref).replace(/\d/g, '').toUpperCase()) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; }
 function linhasXlsx(xml, compartilhadas){
   const linhas = [];
-  for (const [, atrLinha, corpo] of String(xml).matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+  for (const [atrLinha, corpo] of blocosXml(xml, 'row')) {
     const r = (+xmlAtributos(atrLinha).r || linhas.length + 1) - 1, linha = [];
     if (r > 20000) break;
     let prox = 0;
-    for (const [, atrCel, dentro] of String(corpo || '').matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
-      const a = xmlAtributos(atrCel), col = a.r ? colunaXlsx(a.r) : prox, v = (String(dentro || '').match(/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/) || [])[1];
+    for (const [atrCel, dentro] of blocosXml(corpo, 'c')) {
+      const a = xmlAtributos(atrCel), col = a.r ? colunaXlsx(a.r) : prox, v = (blocosXml(dentro, 'v')[0] || [])[1];
       prox = col + 1;
       if (col < 0 || col > 50) continue;
       let val = '';
@@ -479,10 +496,10 @@ async function abasDoXlsx(buf){
   const zip = await lerZip(buf), wb = await zip.texto('xl/workbook.xml');
   if (!wb) throw new Error('não é planilha');
   const rels = Object.create(null), compartilhadas = [];
-  for (const [, atr] of String(await zip.texto('xl/_rels/workbook.xml.rels') || '').matchAll(/<(?:\w+:)?Relationship\b([^>]*?)\/?>/g)) { const a = xmlAtributos(atr); rels[a.Id] = a.Target; }
-  for (const [, si] of String(await zip.texto('xl/sharedStrings.xml') || '').matchAll(/<(?:\w+:)?si\b[^>]*>([\s\S]*?)<\/(?:\w+:)?si>/g)) compartilhadas.push(xmlTs(si));
+  for (const [atr] of blocosXml(await zip.texto('xl/_rels/workbook.xml.rels') || '', 'Relationship')) { const a = xmlAtributos(atr); rels[a.Id] = a.Target; }
+  for (const [, si] of blocosXml(await zip.texto('xl/sharedStrings.xml') || '', 'si')) compartilhadas.push(xmlTs(si));
   const abas = Object.create(null);
-  for (const [, atr] of wb.matchAll(/<(?:\w+:)?sheet\b([^>]*?)\/?>/g)) {
+  for (const [atr] of blocosXml(wb, 'sheet')) {
     const a = xmlAtributos(atr), id = (String(atr).match(/\s\w+:id="([^"]*)"/) || [])[1], alvo = rels[id];
     if (!a.name || !alvo) continue;
     const caminho = alvo[0] === '/' ? alvo.slice(1) : 'xl/' + alvo.replace(/^\.\//, '');
@@ -511,6 +528,7 @@ function estadoDaPlanilha(abas){
   };
   const sim = function(v){ return v === true || txt(v).toLowerCase() === 'sim'; };
   const nao = function(v){ return v === false || /^n[ãa]o$/.test(txt(v).toLowerCase()); };
+  const lista = function(v){ const s = String(v == null ? '' : v).replace(/^'/, ''); if (!s || s.length > JSON_LIMITE) return []; try { const o = JSON.parse(s); return Array.isArray(o) ? o : []; } catch { return []; } };
   const rotulosAplicacao = Object.fromEntries(Object.keys(APLICACOES).map((k) => { return [k, APLICACOES[k].rotulo]; }));
   return {
     v:1, dados:numero(cfg.dados) || 1, mesRef:data(cfg.mesRef, true), salario:numero(cfg.salario) || 0, margem:numero(cfg.margem) == null ? 10 : numero(cfg.margem),
@@ -518,7 +536,7 @@ function estadoDaPlanilha(abas){
     contas:aba('Contas').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), categoria:chaveDe(txt(r[2]), CATEGORIAS), valor:numero(r[3]) || 0, parcelas:numero(r[4]) }; }),
     cartao:{ limite:numero(cfg.limiteCartao), fechamento:numero(cfg.diaFechamento), itens:aba('Cartão').map((r) => {
       const atual = numero(r[3]), total = numero(r[4]);
-      return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]) || 0, total, parcelas:total ? total - Math.min(atual || 1, total) + 1 : numero(r[5]), origem:txt(r[6]) };
+      return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]) || 0, total, parcelas:total ? parcelasRestantes(atual, total) : numero(r[5]), origem:txt(r[6]) };
     }) },
     anuais:aba('Anuais').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]), mes:numero(r[3]), parcelas:numero(r[4]) || 1, reservado:numero(r[5]) || 0, desconta:!nao(r[6]) }; }),
     porquinhos:aba('Porquinhos').map((r) => {
@@ -535,7 +553,11 @@ function estadoDaPlanilha(abas){
     }),
     quitadas:aba('Quitadas').map((r) => { return { nome:txt(r[0]), mes:data(r[1], true), onde:txt(r[2]) }; }),
     score:{ valor:numero(cfg.score), em:data(cfg.scoreEm) },
-    negativadas:aba('Negativadas').map((r) => { return { id:txt(r[0]), nome:txt(r[1], 80), valor:numero(r[2]) || 0, em:data(r[3]) }; }),
+    negativadas:aba('Negativadas').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]) || 0, em:data(r[3]) }; }),
+    importacoes:aba('Importações').map((r) => {
+      return { id:txt(r[0]), em:data(r[1]), hora:txt(r[2]), arquivo:txt(r[3]), mes:data(r[4], true),
+        lancados:numero(r[5]) || 0, completados:numero(r[6]) || 0, tirados:numero(r[7]) || 0, tocados:lista(r[8]) };
+    }),
     fgts:{ ativo:sim(cfg.fgtsAtivo), saldo:numero(cfg.fgtsSaldo) || 0, bruto:numero(cfg.fgtsBruto) || 0, aliquota:numero(cfg.fgtsDeposito), tr:numero(cfg.fgtsTR),
       decimo:!nao(cfg.fgts13), ferias:numero(cfg.fgtsFerias) }
   };
@@ -548,6 +570,7 @@ const FATURA_LISTA_LONGA = 60;
 const REF_MAX = 160;
 const IMPORT_MAX = 30;
 const IMPORT_TOCADOS_MAX = 600;
+const JSON_LIMITE = 40000;
 const SEPARADORES = [';', ',', '\t', '|'];
 const RES_PARCELA = [
   { re:/\s*PARC\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/i, fraco:false },
@@ -947,7 +970,7 @@ function recadosTostao(){
   if (Date.now() < momento.ate) diga(100, momento.humor, momento.texto);
   if (mesesPendentes()) diga(95, 'dormindo', `Psiu${vocativo}… o mês virou e ${rotuloMesLongo(ref)} ainda não foi fechado.`, ['Fechar o mês', 'fechar']);
   const scoreDias = S.score.em ? diasDesde(S.score.em) : Infinity;
-  if (S.score.valor != null && scoreDias > SCORE_DIAS && isFinite(scoreDias)) diga(28, 'pensando', `Faz ${Math.floor(scoreDias / 30)} meses que você anotou o seu score (${fInt.format(S.score.valor)}). Consulte de novo e veja se subiu.`, ['Ver score', '#resumo']);
+  if (S.score.valor != null && scoreDias > SCORE_DIAS && isFinite(scoreDias)) diga(28, 'feliz', `Faz ${Math.floor(scoreDias / 30)} meses que você anotou o seu score (${fInt.format(S.score.valor)}). Consulte de novo e veja se subiu.`, ['Ver score', '#resumo']);
   if (totalNegativadas(S) > 0) diga(40, 'preocupado', `${voce} tem ${brl(totalNegativadas(S))} negativado. Isso não entra na conta do mês, mas vale negociar: costuma sair bem mais barato à vista.`, ['Ver negativados', '#resumo']);
   const teto = S.besteira.teto || 0;
   if (r.status === 'bad') diga(90, 'triste', `${voce} está se passando esse mês: faltam ${brl(-r.livre)} para fechar a conta. Poupe money, bicha! Corta uma besteira ou dá mais prazo a um porquinho.`, ['Ver porquinhos', '#porquinhos']);
@@ -1480,7 +1503,6 @@ function linhaContaHTML(c){
     '<div class="cel" data-label="Parcelas restantes"><span class="cx num"><input type="text" data-f="parcelas" data-t="int" inputmode="numeric" value="' + (c.parcelas || '') + '" placeholder="todo mês" aria-label="Parcelas restantes"></span><small class="info" data-info></small></div>' +
     botaoApagar(c.nome) + '</div>';
 }
-function parcelaAtual(i){ return i.total && i.parcelas ? i.total - i.parcelas + 1 : null; }
 function linhaCartaoHTML(i){
   return '<div class="linha l-cartao" data-lista="cartao" data-id="' + i.id + '">' +
     '<div class="cel c-nome"><span class="cx"><input type="text" data-f="nome" value="' + esc(i.nome) + '" placeholder="Descrição" aria-label="Descrição"></span></div>' +
@@ -1739,7 +1761,7 @@ function renderBesteiras(rebuild){
     dica = 'Ainda dá ' + brl(teto - gasto) + (S.cartao.fechamento ? ' até a fatura fechar' : ' até o fim do mês') + (dias === 1 ? ', que é hoje.' : ': ' + brl((teto - gasto) / dias) + ' por dia nos próximos ' + dias + ' dias.');
   } else dica = 'Ainda dá ' + brl(teto - gasto) + ' até fechar o mês.';
   $('#bsHint').textContent = dica;
-  const ano = ritmoAnualBesteira();
+  const ano = ritmoAnualBesteira(S, R);
   $('#bsAno').innerHTML = ano.valor > 0 ? (ano.media ? 'Na média dos últimos meses' : 'Se todo mês for como este') + ', são <strong>' + brl(ano.valor) + '</strong> por ano em besteira.' : '';
   $('#bsListaTit').textContent = 'Anotadas em ' + rotuloMesLongo(S.mesRef);
   if (rebuild) $('#listaBest').innerHTML = doMes.length ? doMes.map((g) => {
@@ -1764,6 +1786,12 @@ function tabela(cab, linhas, rodape){
     (rodape ? '<tfoot><tr>' + rodape.map(td).join('') + '</tr></tfoot>' : '') + '</table></div>';
 }
 function kpi(rot, val, sub){ return '<div class="rel-kpi"><span class="eyebrow">' + rot + '</span><strong>' + val + '</strong>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+function tabelaFgtsHTML(proj){
+  const anos = fgtsPorAno(proj), fim = proj[proj.length - 1];
+  return tabela([{ t:'Período' }, { t:'Depósitos', n:1 }, { t:'Rendimento', n:1 }, { t:'Saldo no fim', n:1 }],
+    anos.map((x, k) => [`${k + 1}º ano <small class="muted">até ${rotuloMes(x.ate)}</small>`, brl(x.deposito), brl(x.rendimento), brl(x.saldo)]),
+    ['Total em ' + anos.length + (anos.length > 1 ? ' anos' : ' ano'), brl(soma(anos.map((x) => x.deposito))), brl(soma(anos.map((x) => x.rendimento))), brl(fim.saldoFinal)]);
+}
 
 function relatorioHTML(){
   const r = R, ref = S.mesRef, agora = new Date(), base = r.salario || 1;
@@ -1816,7 +1844,7 @@ function relatorioHTML(){
 
   const doMes = S.besteira.gastos.filter((g) => { return g.mes === ref; }), porCat = {};
   doMes.forEach((g) => { porCat[g.cat] = (porCat[g.cat] || 0) + g.valor; });
-  const ano = ritmoAnualBesteira(), teto = S.besteira.teto || 0;
+  const ano = ritmoAnualBesteira(S, R), teto = S.besteira.teto || 0;
   h += sec('besteiras', 'Besteiras', '<div class="rel-kpis k3">' + kpi('Teto do mês', brl(teto)) + kpi('Gasto', brl(r.gastoBesteira), teto ? pct(r.gastoBesteira / teto) + ' do teto' : '') +
     kpi(ano.media ? 'Por ano, na média' : 'Por ano, nesse ritmo', brl(ano.valor)) + '</div>' +
     (doMes.length ? tabela([{ t:'Tipo' }, { t:'Valor', n:1 }, { t:'% do gasto', n:1 }], Object.keys(porCat).sort((a, b) => { return porCat[b] - porCat[a]; }).map((k) => { return [CAT_BESTEIRA[k], brl(porCat[k]), pct(porCat[k] / (r.gastoBesteira || 1))]; })) +
@@ -2231,6 +2259,7 @@ function importarArquivo(f){
   if (f.size > 5 * 1024 * 1024) { toast('Esse arquivo é grande demais para ser um backup do Bolso em Dia.'); return; }
   if (/\.xlsx$/i.test(f.name || '') || f.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') { importarPlanilha(f); return; }
   const rd = new FileReader();
+  rd.onerror = function(){ toast('Não consegui ler esse arquivo.'); };
   rd.onload = function(){
     let o;
     try { o = JSON.parse(rd.result); } catch { toast('Esse arquivo não é um backup do Bolso em Dia.'); return; }
@@ -2324,7 +2353,7 @@ function faturaLinhaHTML(l, k){
 function renderFatura(){
   $('#dftMapaResumo').textContent = resumoDoMapa();
   const base = $('#dftJuntar').checked ? agruparAVista(faturaAberta.lancs, faturaAberta.mes) : faturaAberta.lancs;
-  faturaAberta.conciliada = conciliarFatura(base, S.cartao.itens);
+  faturaAberta.conciliada = conciliarFatura(base, S.cartao.itens, { contas:S.contas, anuais:S.anuais });
   const porSituacao = FATURA_ORDEM.map((s) => {
     return { s, linhas:faturaAberta.conciliada.map((l, k) => { return { l, k }; }).filter((x) => { return x.l.situacao === s; }) };
   }).filter((g) => { return g.linhas.length; });
@@ -2526,7 +2555,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.f === 'atual' || el.dataset.f === 'total') {
     const tot = lerInteiro(linha.querySelector('[data-f="total"]').value), at = lerInteiro(linha.querySelector('[data-f="atual"]').value) || 1;
     item.total = tot || null;
-    item.parcelas = tot ? tot - Math.min(at, tot) + 1 : null;
+    item.parcelas = parcelasRestantes(at, tot);
   } else item[el.dataset.f] = ler(el);
   if (item.exemplo) { item.exemplo = false; $$('.tag-ex', linha).forEach((t) => { t.remove(); }); }
   render(false);
@@ -2677,7 +2706,7 @@ $('#formCartao').addEventListener('submit', function(e){
   e.preventDefault();
   const nome = $('#fcNome').value.trim(), valor = lerDinheiro($('#fcValor').value), tot = lerInteiro($('#fcTotal').value), at = lerInteiro($('#fcAtual').value) || 1;
   if (!nome || !valor) { toast('Preencha a descrição e o valor da parcela.'); return; }
-  S.cartao.itens.push({ id:uid(), nome, valor, total:tot || null, parcelas:tot ? tot - Math.min(at, tot) + 1 : null });
+  S.cartao.itens.push({ id:uid(), nome, valor, total:tot || null, parcelas:parcelasRestantes(at, tot) });
   this.reset(); previewCompra(); render(true); realcarNovo(S.cartao.itens[S.cartao.itens.length - 1].id);
   toast(nome + ' lançado no cartão.'); $('#fcNome').focus();
 });
@@ -2890,8 +2919,8 @@ $('#formAnotar').addEventListener('submit', (e) => {
     const marcado = $('#anCats input:checked'), cat = marcado ? marcado.value : 'outros';
     comDesfazer(`Anotado: ${nome}, ${brl(valor)}.`, () => { S.besteira.gastos.unshift({ id, data:hojeISO(), desc:nome, cat, valor, mes:S.mesRef, exemplo:false }); });
   } else if (tipoAnotar === 'cartao') {
-    const tot = lerInteiro($('#anParcTotal').value), at = Math.min(lerInteiro($('#anParcAtual').value) || 1, tot || 1);
-    comDesfazer(`${nome} lançado no cartão.`, () => { S.cartao.itens.push({ id, nome, valor, total:tot || null, parcelas:tot ? tot - at + 1 : null }); });
+    const tot = lerInteiro($('#anParcTotal').value), at = lerInteiro($('#anParcAtual').value) || 1;
+    comDesfazer(`${nome} lançado no cartão.`, () => { S.cartao.itens.push({ id, nome, valor, total:tot || null, parcelas:parcelasRestantes(at, tot) }); });
   } else {
     const categoria = chaveDe($('#anCategoria').value, CATEGORIAS);
     comDesfazer(`${nome} adicionada às contas.`, () => { S.contas.push({ id, nome, categoria, valor, parcelas:null }); });
