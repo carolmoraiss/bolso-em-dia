@@ -448,7 +448,7 @@ dialog::backdrop{background:rgb(10 20 17 / 50%)}
 .ct-barra{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .ct-barra .hint{flex:1 1 220px;margin:0}
 dialog.dlg-larga{width:min(680px,calc(100% - 32px))}
-.aviso-mes{margin:0;padding:10px 12px;border-radius:var(--r-md);background:var(--warn-soft);color:var(--warn-ink);font-size:.88rem}
+.fat-aviso{margin:0;padding:10px 12px;border-radius:var(--r-md);background:var(--warn-soft);color:var(--warn-ink);font-size:.88rem}
 .fat-mapa{padding:12px 14px}
 .fat-mapa .hint{margin:8px 0 10px}
 .fat-mapa-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
