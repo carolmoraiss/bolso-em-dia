@@ -445,6 +445,32 @@ dialog::backdrop{background:rgb(10 20 17 / 50%)}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;background:var(--surface-2);border-radius:var(--r-md);padding:10px 12px;cursor:pointer}
 .check input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px;flex:none}
 .dlg-acoes{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:4px}
+.ct-barra{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.ct-barra .hint{flex:1 1 220px;margin:0}
+dialog.dlg-larga{width:min(680px,calc(100% - 32px))}
+.fat-aviso{margin:0;padding:10px 12px;border-radius:var(--r-md);background:var(--warn-soft);color:var(--warn-ink);font-size:.88rem}
+.fat-mapa{padding:12px 14px}
+.fat-mapa .hint{margin:8px 0 10px}
+.fat-mapa-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fat-mapa-grade select{width:100%;border:0;background:none;color:inherit;font:inherit}
+.fat-lista{display:grid;gap:4px;max-height:38vh;overflow-y:auto;padding-right:4px}
+.imp-lista{display:grid;gap:8px;max-height:46vh;overflow-y:auto;padding-right:4px}
+.imp-item{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface)}
+.imp-corpo{flex:1 1 220px;display:grid;gap:2px;min-width:0}
+.imp-corpo b{overflow-wrap:anywhere}
+.imp-corpo small{color:var(--muted);font-size:.82rem}
+.imp-item .btn{flex:none}
+.fat-grupo{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 2px}
+.fat-grupo:first-child{margin-top:0}
+.fat-grupo small{text-transform:none;letter-spacing:0;color:var(--faint)}
+.fat-linha{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:var(--r-sm);cursor:pointer}
+.fat-linha:hover{background:var(--surface-2)}
+.fat-linha input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.fat-linha:has(input:disabled){opacity:.55;cursor:default}
+.fat-corpo{display:grid;gap:2px;min-width:0}
+.fat-corpo b{font-size:.92rem;overflow-wrap:anywhere}
+.fat-corpo small{color:var(--muted);font-size:.78rem}
+.fat-valor{font-variant-numeric:tabular-nums;font-weight:600;font-size:.92rem}
 .rodape{padding-block:4px 40px;color:var(--muted);font-size:.8rem}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -165,6 +165,12 @@
       </header>
       <div class="grade grade-lado">
         <div class="card">
+          <div class="ct-barra">
+            <button type="button" class="btn btn-sm" data-acao="fatura"><span data-icon="subir"></span>Importar fatura (CSV)</button>
+            <button type="button" class="btn btn-sm" data-acao="importacoes" id="btnImportacoes" hidden>Importações</button>
+            <p class="hint">Baixe o CSV da fatura no app do banco e traga aqui. Importar o mesmo mês duas vezes não duplica nada: eu reconheço pela data, pelo valor e pela parcela o que já entrou, e só completo o que faltava.</p>
+          </div>
+          <input type="file" id="arquivoFatura" accept="text/csv,.csv" hidden>
           <div class="tabela" id="listaCartao"></div>
           <form class="form-compra" id="formCartao" autocomplete="off">
             <h3>Lançar no cartão</h3>
@@ -406,6 +412,52 @@
 
 <div class="tip" id="tip" role="tooltip" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog id="dlgFatura" class="dlg-larga" aria-labelledby="dftTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dftTit">Conferir a fatura</h2>
+    <p class="hint" id="dftResumo"></p>
+    <p class="fat-aviso" id="dftAviso" hidden></p>
+    <details class="card dobra fat-mapa" data-dobra>
+      <summary><h3>Como eu li o arquivo</h3><span class="dobra-resumo" id="dftMapaResumo"></span></summary>
+      <p class="hint">Se eu errei alguma coluna, corrija aqui e a lista abaixo se refaz. Vale para qualquer banco, mesmo um que eu nunca tenha visto.</p>
+      <div class="fat-mapa-grade">
+        <label class="campo-rot"><span class="lbl">Data</span><span class="cx boxed"><select id="dftColData"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Descrição</span><span class="cx boxed"><select id="dftColDesc"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Valor</span><span class="cx boxed"><select id="dftColValor"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Final do cartão</span><span class="cx boxed"><select id="dftColFinal"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Categoria</span><span class="cx boxed"><select id="dftColCat"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Números</span><span class="cx boxed"><select id="dftFmtNum"><option value="br">1.234,56</option><option value="en">1,234.56</option></select></span></label>
+        <label class="campo-rot"><span class="lbl">Datas</span><span class="cx boxed"><select id="dftFmtData"><option value="dmy">31/12/2026</option><option value="iso">2026-12-31</option><option value="mdy">12/31/2026</option></select></span></label>
+      </div>
+    </details>
+    <label class="check"><input type="checkbox" id="dftJuntar"><span>Juntar as compras à vista num item só por cartão</span></label>
+    <div class="fat-lista" id="dftLista"></div>
+    <label class="check" id="dftLimparRot" hidden><input type="checkbox" id="dftLimpar"><span id="dftLimparTxt"></span></label>
+    <label class="check" id="dftOutroMesRot" hidden><input type="checkbox" id="dftOutroMes"><span id="dftOutroMesTxt"></span></label>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancel" type="submit">Cancelar</button>
+      <button class="btn btn-primary" value="ok" type="submit" id="dftOk">Lançar no cartão</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgImport" class="dlg-larga" aria-labelledby="dimTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dimTit">Importações</h2>
+    <p class="hint">Tudo o que já entrou por CSV fica aqui. Desfazer devolve o cartão exatamente ao que era antes daquela importação, mesmo semanas depois — o que você digitou à mão no meio do caminho não se perde.</p>
+    <div id="dimOrfas" hidden>
+      <h3 class="fat-grupo">Importação antiga, sem registro</h3>
+      <p class="hint" id="dimOrfasTxt"></p>
+      <div class="fat-lista" id="dimOrfasLista"></div>
+      <button type="button" class="btn btn-sm" id="dimOrfasTirar">Tirar do cartão as marcadas</button>
+    </div>
+    <div class="imp-lista" id="dimLista"></div>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancel" type="submit">Fechar</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlgFechar" aria-labelledby="dfTit">
   <form method="dialog" class="dlg">
