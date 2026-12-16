@@ -52,6 +52,7 @@ no navegador ou sincronizado na sua planilha do Google.</p>
 | 📊 **Ver o mês de uma vez** | Quanto entra, quanto já está comprometido, quanto fica livre e quanto dá para guardar sem apertar, sempre com uma margem para imprevistos. O card principal fica verde, âmbar ou vermelho conforme o mês fecha. |
 | 🧾 **Contas e parcelas** | Contas fixas, assinaturas e empréstimos, com quantas parcelas faltam e o mês em que cada uma termina. |
 | 💳 **Cartão de crédito** | Compras parceladas, limite usado, as faturas dos próximos meses e o **dia em que a fatura fecha**. Com ele preenchido, o mês do Bolso vira no fechamento da fatura, e não no fim do calendário. |
+| 📄 **Fatura do cartão em CSV** | Baixe o CSV da fatura no app do banco e traga para o Cartão. O Bolso lê a data, o valor e a parcela de cada linha, limpa a praça do estabelecimento (`.FORTALEZA  BRA`), separa `PARC02/05` em "faltam 4 de 5", deixa o pagamento da fatura de fora e mostra tudo numa tela de conferência antes de lançar. **Importar o mesmo mês duas vezes não duplica**: cada compra ganha uma impressão digital, então o que já entrou é reconhecido, a parcela do mês seguinte atualiza a mesma compra e o que você digitou à mão é completado em vez de repetido. |
 | 🚗 **Gastos do ano** | IPVA, licenciamento e seguros, à vista ou parcelados. Os à vista são divididos pelos meses até o vencimento. A caixa **Descontar do saldo** tira do mês um gasto que você já separou por fora. |
 | 🐖 **Porquinhos que rendem** | Metas com ou sem prazo, com o quanto guardar por mês e um aviso quando o ritmo não chega a tempo. Cada porquinho mostra **onde o dinheiro está** (banco ou corretora), **em qual aplicação** (poupança, CDB, LCI/LCA, Tesouro Selic, Prefixado ou IPCA+, caixinha ou fundo) e **quanto rende** por mês e em 12 meses. |
 | 🏦 **Taxas do Banco Central** | O CDI e o IPCA usados no rendimento vêm da API pública do Banco Central, uma vez por mês, sem levar nenhum dado seu. Dá para digitar outro valor. |
@@ -194,7 +195,7 @@ Antes de substituir qualquer coisa, a importação mostra o que existe em cada l
 | Aba | O que tem |
 |---|---|
 | Contas | contas do mês, assinaturas e empréstimos |
-| Cartão | valor da parcela, parcela atual e total |
+| Cartão | valor da parcela, parcela atual, total e, quando a compra veio de uma fatura em CSV, a impressão digital que evita a duplicação numa próxima importação |
 | Anuais | IPVA, licenciamento e outros, à vista ou parcelados, e se descontam do saldo do mês |
 | Porquinhos | meta, quanto já foi guardado, prazo, quanto guardar por mês, onde está, aplicação e taxa |
 | Besteiras | todas as anotações, cada uma com o seu mês |
@@ -242,7 +243,8 @@ A estimativa de 3 anos usa o salário de hoje e não conta aumentos, saques nem 
 | Camada | O que o projeto faz |
 |---|---|
 | 🔐 **Acesso** | O app do Google é publicado com acesso **Somente eu**, e o manifesto limita o script a duas permissões: suas planilhas e o seu e-mail, usado para mostrar a conta vinculada. |
-| 🧹 **Entrada** | Tudo o que chega de fora (planilha, backup, `.xlsx`, armazenamento do navegador, API do Banco Central) passa por uma única validação: só campos conhecidos, números finitos, textos curtos sem caracteres de controle e datas em formato fixo. Textos livres são escapados antes de virar HTML. |
+| 🧹 **Entrada** | Tudo o que chega de fora (planilha, backup, `.xlsx`, fatura em `.csv`, armazenamento do navegador, API do Banco Central) passa por uma única validação: só campos conhecidos, números finitos, textos curtos sem caracteres de controle e datas em formato fixo. Textos livres são escapados antes de virar HTML. |
+| 📄 **Fatura em CSV** | O arquivo é lido **dentro do navegador**, sem sair do aparelho: nenhuma linha da sua fatura vai para a internet. O tamanho é limitado a 2 MB e a 500 lançamentos, cada descrição é cortada em 200 caracteres antes de qualquer expressão regular (para um campo gigante não travar a aba) e a impressão digital da compra só aceita letras, números e `:.-`, nunca podendo virar fórmula na planilha. Nomes de estabelecimento como `__proto__` não contaminam nada, porque os índices internos nascem sem protótipo. |
 | 🧮 **Planilha** | Textos que começam com `=`, `+`, `-` ou `@`, mesmo escondidos atrás de um caractere invisível, são gravados como texto e nunca viram fórmula. Leitura e gravação usam a mesma trava, e envios grandes demais ou fora do formato são recusados. |
 | 🗝️ **Backups** | O arquivo de backup e o da troca entre aparelho e Google saem **protegidos com senha** por padrão: AES-256-GCM, com a chave derivada por PBKDF2-SHA256 em 600 mil iterações. Um arquivo alterado é recusado. |
 | 🧱 **Página isolada** | A versão do link e do arquivo traz uma Content Security Policy que só deixa a página falar com as fontes do Google e com a API do Banco Central (para as taxas do mês). O referrer fica desligado, e a página se recusa a aparecer dentro de outro site (clickjacking). |

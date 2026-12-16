@@ -7,10 +7,12 @@ const APLICACOES = { parado: 'Sem rendimento', poupanca: 'Poupança', caixinha: 
   lci: 'LCI ou LCA', tesouroSelic: 'Tesouro Selic', tesouroPre: 'Tesouro Prefixado', tesouroIpca: 'Tesouro IPCA+', fundo: 'Fundo DI ou renda fixa', outros: 'Outro' };
 const NOMES_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const TEXTO = '@', DINHEIRO = 'R$ #,##0.00', INTEIRO = '0', PORCENTO = '0.0', TAXA = '0.0000';
+const REF_MAX = 160;
 
 const COLUNAS = {
   contas: [['ID', TEXTO, 90], ['Conta', TEXTO, 200], ['Categoria', TEXTO, 150], ['Valor por mês', DINHEIRO, 120], ['Parcelas restantes', INTEIRO, 140]],
-  cartao: [['ID', TEXTO, 90], ['Descrição', TEXTO, 220], ['Valor da parcela', DINHEIRO, 130], ['Parcela atual', INTEIRO, 110], ['Total de parcelas', INTEIRO, 130], ['Parcelas restantes', INTEIRO, 140]],
+  cartao: [['ID', TEXTO, 90], ['Descrição', TEXTO, 220], ['Valor da parcela', DINHEIRO, 130], ['Parcela atual', INTEIRO, 110], ['Total de parcelas', INTEIRO, 130], ['Parcelas restantes', INTEIRO, 140],
+    ['Veio da fatura (não mexa)', TEXTO, 210]],
   anuais: [['ID', TEXTO, 90], ['Gasto', TEXTO, 200], ['Valor no ano', DINHEIRO, 120], ['Mês de vencimento ou da 1ª parcela (1 a 12)', INTEIRO, 290], ['Parcelas', INTEIRO, 90], ['Já separado (só à vista)', DINHEIRO, 180], ['Desconta do saldo do mês (sim ou não)', TEXTO, 250]],
   porquinhos: [['ID', TEXTO, 90], ['Porquinho', TEXTO, 200], ['Meta', DINHEIRO, 120], ['Guardado', DINHEIRO, 120], ['Até (AAAA-MM)', TEXTO, 120], ['Guardo por mês', DINHEIRO, 140], ['Exemplo', TEXTO, 80],
     ['Onde está', TEXTO, 160], ['Aplicação', TEXTO, 200], ['Taxa (% do CDI, % ao ano ou IPCA + % ao ano)', TAXA, 300]],
@@ -127,7 +129,7 @@ function montarEstado_(ss, cfg) {
       itens: ler('cartao').map((r) => {
         const atual = num_(r[3]), total = num_(r[4]);
         return { id: txt_(r[0]), nome: txt_(r[1]), valor: num_(r[2]) || 0, total,
-          parcelas: total ? total - Math.min(atual || 1, total) + 1 : num_(r[5]) };
+          parcelas: total ? total - Math.min(atual || 1, total) + 1 : num_(r[5]), origem: txt_(r[6]) };
       })
     },
     anuais: ler('anuais').map((r) => {
@@ -181,7 +183,7 @@ function escreverTudo_(ss, s) {
   }));
   escreverAba_(ss, 'cartao', lista(cartao.itens, 500).map((i) => {
     const total = numero_(i.total), rest = numero_(i.parcelas);
-    return [id_(i.id), texto_(i.nome), numero_(i.valor), total && rest ? total - rest + 1 : '', total, rest];
+    return [id_(i.id), texto_(i.nome), numero_(i.valor), total && rest ? total - rest + 1 : '', total, rest, texto_(i.origem, REF_MAX)];
   }));
   escreverAba_(ss, 'anuais', lista(s.anuais, 200).map((a) => {
     return [id_(a.id), texto_(a.nome), numero_(a.valor), numero_(a.mes), numero_(a.parcelas) || 1, numero_(a.reservado) || 0, a.desconta === false ? 'não' : 'sim'];
