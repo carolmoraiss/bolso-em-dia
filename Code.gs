@@ -1,6 +1,6 @@
 
 const FUSO = 'America/Fortaleza';
-const ABAS = { contas: 'Contas', cartao: 'Cartão', anuais: 'Anuais', porquinhos: 'Porquinhos', besteiras: 'Besteiras', meses: 'Meses', quitadas: 'Quitadas', negativadas: 'Negativadas', config: 'Config' };
+const ABAS = { contas: 'Contas', cartao: 'Cartão', anuais: 'Anuais', porquinhos: 'Porquinhos', besteiras: 'Besteiras', meses: 'Meses', quitadas: 'Quitadas', negativadas: 'Negativadas', importacoes: 'Importações', config: 'Config' };
 const CATEGORIAS = { casa: 'Casa e contas', transporte: 'Transporte', alimentacao: 'Alimentação', saude: 'Saúde', educacao: 'Educação', assinaturas: 'Assinaturas', cuidados: 'Cuidados pessoais', emprestimos: 'Empréstimos', outros: 'Outros' };
 const CAT_BESTEIRA = { delivery: 'Delivery', lanche: 'Lanche e café', online: 'Compras online', lazer: 'Lazer', outros: 'Outros' };
 const APLICACOES = { parado: 'Sem rendimento', poupanca: 'Poupança', caixinha: 'Conta remunerada ou caixinha', cdb: 'CDB pós-fixado', cdbPre: 'CDB prefixado', cdbIpca: 'CDB IPCA+',
@@ -8,6 +8,8 @@ const APLICACOES = { parado: 'Sem rendimento', poupanca: 'Poupança', caixinha: 
 const NOMES_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const TEXTO = '@', DINHEIRO = 'R$ #,##0.00', INTEIRO = '0', PORCENTO = '0.0', TAXA = '0.0000';
 const REF_MAX = 160;
+const IMPORT_MAX = 30;
+const JSON_MAX = 40000;
 
 const COLUNAS = {
   contas: [['ID', TEXTO, 90], ['Conta', TEXTO, 200], ['Categoria', TEXTO, 150], ['Valor por mês', DINHEIRO, 120], ['Parcelas restantes', INTEIRO, 140]],
@@ -19,7 +21,9 @@ const COLUNAS = {
   besteiras: [['ID', TEXTO, 90], ['Data', TEXTO, 100], ['Mês', TEXTO, 90], ['O que foi', TEXTO, 220], ['Tipo', TEXTO, 140], ['Valor', DINHEIRO, 100], ['Exemplo', TEXTO, 80]],
   meses: [['Mês', TEXTO, 90], ['Ano', INTEIRO, 70], ['Nome do mês', TEXTO, 110], ['Salário', DINHEIRO, 120], ['Contas, cartão e anuais', DINHEIRO, 180], ['Cartão', DINHEIRO, 110], ['Anuais', DINHEIRO, 110], ['Porquinhos', DINHEIRO, 120], ['Teto de besteira', DINHEIRO, 130], ['Besteira gasta', DINHEIRO, 120], ['Livre', DINHEIRO, 110]],
   quitadas: [['Item', TEXTO, 220], ['Mês da última parcela', TEXTO, 170], ['Onde', TEXTO, 100]],
-  negativadas: [['ID', TEXTO, 90], ['Dívida negativada', TEXTO, 220], ['Valor em aberto', DINHEIRO, 140], ['Desde (AAAA-MM-DD)', TEXTO, 160]]
+  negativadas: [['ID', TEXTO, 90], ['Dívida negativada', TEXTO, 220], ['Valor em aberto', DINHEIRO, 140], ['Desde (AAAA-MM-DD)', TEXTO, 160]],
+  importacoes: [['ID', TEXTO, 90], ['Data', TEXTO, 110], ['Hora', TEXTO, 70], ['Arquivo', TEXTO, 220], ['Mês da fatura', TEXTO, 130],
+    ['Lançadas', INTEIRO, 90], ['Completadas', INTEIRO, 110], ['Tiradas', INTEIRO, 90], ['Como estava antes (não mexa)', TEXTO, 260]]
 };
 const CONFIG = [
   ['versao', 'Versão dos dados. Sobe sozinha a cada salvamento ou edição na planilha.', INTEIRO],
@@ -164,6 +168,10 @@ function montarEstado_(ss, cfg) {
     }),
     quitadas: ler('quitadas').map((r) => {
       return { nome: txt_(r[0]), mes: txt_(r[1], 'yyyy-MM'), onde: txt_(r[2]) };
+    }),
+    importacoes: ler('importacoes').map((r) => {
+      return { id: txt_(r[0]), em: txt_(r[1], 'yyyy-MM-dd'), hora: txt_(r[2]), arquivo: txt_(r[3]), mes: txt_(r[4], 'yyyy-MM'),
+        lancados: num_(r[5]) || 0, completados: num_(r[6]) || 0, tirados: num_(r[7]) || 0, tocados: json_(r[8]) };
     })
   };
 }
@@ -211,6 +219,10 @@ function escreverTudo_(ss, s) {
     }));
   escreverAba_(ss, 'quitadas', lista(s.quitadas, 600).map((q) => { return [texto_(q.nome), mesTxt_(q.mes), q.onde === 'Cartão' ? 'Cartão' : 'Conta']; }));
   escreverAba_(ss, 'negativadas', lista(s.negativadas, 100).map((d) => { return [id_(d.id), texto_(d.nome, 80), numero_(d.valor) || 0, dataTxt_(d.em)]; }));
+  escreverAba_(ss, 'importacoes', lista(s.importacoes, IMPORT_MAX).map((im) => {
+    return [texto_(im.id, 40), dataTxt_(im.em), texto_(im.hora, 5), texto_(im.arquivo), mesTxt_(im.mes),
+      numero_(im.lancados), numero_(im.completados), numero_(im.tirados), jsonTxt_(im.tocados)];
+  }));
 }
 
 function escreverAba_(ss, chave, linhas) {
@@ -295,6 +307,17 @@ function agora_() {
 }
 
 const LIMITE_JSON = 2000000;
+
+function json_(v) {
+  const s = String(v == null ? '' : v).replace(/^'/, '');
+  if (!s || s.length > JSON_MAX) return [];
+  try { const o = JSON.parse(s); return Array.isArray(o) ? o : []; } catch { return []; }
+}
+
+function jsonTxt_(v) {
+  const s = JSON.stringify(Array.isArray(v) ? v : []);
+  return s.length > JSON_MAX ? '[]' : s;
+}
 
 function texto_(v, max) {
   const s = String(v == null ? '' : v).replace(/\p{Cc}/gu, ' ').replace(/^\p{Cf}+/u, '').slice(0, max || 120);

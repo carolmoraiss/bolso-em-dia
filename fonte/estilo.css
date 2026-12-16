@@ -454,6 +454,12 @@ dialog.dlg-larga{width:min(680px,calc(100% - 32px))}
 .fat-mapa-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .fat-mapa-grade select{width:100%;border:0;background:none;color:inherit;font:inherit}
 .fat-lista{display:grid;gap:4px;max-height:38vh;overflow-y:auto;padding-right:4px}
+.imp-lista{display:grid;gap:8px;max-height:46vh;overflow-y:auto;padding-right:4px}
+.imp-item{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface)}
+.imp-corpo{flex:1 1 220px;display:grid;gap:2px;min-width:0}
+.imp-corpo b{overflow-wrap:anywhere}
+.imp-corpo small{color:var(--muted);font-size:.82rem}
+.imp-item .btn{flex:none}
 .fat-grupo{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 2px}
 .fat-grupo:first-child{margin-top:0}
 .fat-grupo small{text-transform:none;letter-spacing:0;color:var(--faint)}

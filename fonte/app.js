@@ -68,6 +68,7 @@ function lerDinheiro(txt, casas){
 function lerInteiro(txt){ const n = parseInt(String(txt == null ? '' : txt).replace(/\D/g, ''), 10); return n > 0 ? n : null; }
 
 function mesHoje(){ const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
+function horaAgora(){ const d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 function hojeISO(){ const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 function somarMes(ref, n){ const a = +ref.slice(0, 4), m = +ref.slice(5, 7); const t = a * 12 + (m - 1) + n; return Math.floor(t / 12) + '-' + pad2(t % 12 + 1); }
 function mesNum(ref){ return +ref.slice(5, 7); }
@@ -154,7 +155,7 @@ function estadoInicial(){
     v:1, dados:DADOS_ATUAL, mesRef:mesHoje(), salario:0, margem:10,
     perfil:{ nome:'', criadoEm:hojeISO() },
     contas:[], cartao:{ limite:null, itens:[] }, anuais:[], porquinhos:[], taxas:{ cdi:null, ipca:null, cdiEm:'', ipcaEm:'', buscadoEm:'' },
-    besteira:{ teto:0, gastos:[] }, historico:[], quitadas:[], score:{ valor:null, em:'' }, negativadas:[],
+    besteira:{ teto:0, gastos:[] }, historico:[], quitadas:[], importacoes:[], score:{ valor:null, em:'' }, negativadas:[],
     fgts:{ ativo:false, saldo:0, bruto:0, aliquota:8, tr:FGTS_TR_PADRAO, decimo:true, ferias:null }
   };
 }
@@ -195,6 +196,16 @@ function normalizar(o){
     quitadas:arr(o.quitadas, 600).filter((q) => { return q.nome != null && okMes(q.mes); }).map((q) => { return { nome:txt(q.nome), mes:q.mes, onde:q.onde === 'Cartão' ? 'Cartão' : 'Conta' }; }),
     score:{ valor:(n(sc.valor) >= 0 && sc.valor <= SCORE_MAX) ? Math.round(sc.valor) : null, em:okData(sc.em) },
     negativadas:arr(o.negativadas, 100).map((x) => { return { id:okId(x.id), nome:txt(x.nome, 80), valor:Math.max(0, n(x.valor) || 0), em:okData(x.em) }; }),
+    importacoes:arr(o.importacoes, IMPORT_MAX).map((im) => {
+      return { id:okId(im.id), em:okData(im.em), hora:/^\d{2}:\d{2}$/.test(im.hora) ? im.hora : '', arquivo:txt(im.arquivo, 120), mes:okMes(im.mes) ? im.mes : '',
+        lancados:Math.max(0, n(im.lancados) || 0), completados:Math.max(0, n(im.completados) || 0), tirados:Math.max(0, n(im.tirados) || 0),
+        tocados:arr(im.tocados, IMPORT_TOCADOS_MAX).map((tc) => {
+          const foto = objeto(tc.antes) ? tc.antes : {}, p = parc(foto.parcelas);
+          return { id:okId(tc.id), existia:tc.existia === true,
+            antes:tc.existia === true ? { id:okId(foto.id), nome:txt(foto.nome), valor:n(foto.valor) || 0,
+              parcelas:p, total:p ? Math.max(parc(foto.total) || 0, p) : null, origem:refFatura(foto.origem) } : null };
+        }) };
+    }).filter((im) => { return im.tocados.length; }),
     fgts:{ ativo:f.ativo === true, saldo:Math.max(0, n(f.saldo) || 0), bruto:Math.max(0, n(f.bruto) || 0), aliquota:n(f.aliquota) > 0 && f.aliquota <= 20 ? f.aliquota : 8,
       tr:n(f.tr) != null && f.tr >= 0 && f.tr <= 5 ? f.tr : FGTS_TR_PADRAO, decimo:f.decimo !== false, ferias:n(f.ferias) >= 1 && f.ferias <= 12 ? Math.round(f.ferias) : null }
   };
@@ -534,6 +545,8 @@ function ehPlanilhaDoBolso(abas){ return Boolean(abas.Config && abas.Contas && (
 const CSV_LIMITE = 2 * 1024 * 1024;
 const FATURA_MAX = 500;
 const REF_MAX = 160;
+const IMPORT_MAX = 30;
+const IMPORT_TOCADOS_MAX = 600;
 const SEPARADORES = [';', ',', '\t', '|'];
 const RES_PARCELA = [
   { re:/\s*PARC\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/i, fraco:false },
@@ -545,9 +558,10 @@ const RE_PRACA = /\s*\.[A-Za-zÀ-ɏ\s]{2,}\s+BRA\s*$/;
 const RE_SALDO = /saldo|balance|limite|anterior/;
 const FATURA_FORA = { pagamento:'pagamento da fatura, não é gasto novo', estorno:'estorno ou crédito, não é compra' };
 const FATURA_SITUACAO = { novo:'Compras novas', completa:'Completam o que você digitou', atualiza:'Já importadas, com dado novo',
-  repetido:'Já estão iguais no cartão', fora:'Não entram na fatura' };
-const FATURA_ORDEM = ['novo', 'completa', 'atualiza', 'repetido', 'fora'];
+  duplicado:'Você já paga isso em outra seção', repetido:'Já estão iguais no cartão', fora:'Não entram na fatura' };
+const FATURA_ORDEM = ['novo', 'completa', 'atualiza', 'duplicado', 'repetido', 'fora'];
 const FATURA_MARCA = { novo:1, completa:1, atualiza:1 };
+const FORA_ONDE = { contas:'Contas', anuais:'Anuais' };
 
 function quantos(k, um, varios){ return k + ' ' + (k === 1 ? um : varios); }
 function semAcento(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -780,7 +794,23 @@ function acharItemAMao(l, itens, usados){
   const mesmoTotal = cand.filter((i) => { return (i.total || null) === l.total; });
   return mesmoTotal.length ? mesmoTotal[0] : null;
 }
-function conciliarFatura(lancs, itens){
+function palavrasContidas(a, b){
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const menor = a.length <= b.length ? a : b, maior = a.length <= b.length ? b : a;
+  return menor.length >= 4 && (' ' + maior + ' ').indexOf(' ' + menor + ' ') >= 0;
+}
+function jaCadastrado(nome, fora){
+  const chave = chaveNome(nome);
+  if (!chave || !fora) return null;
+  const achar = function(lista){
+    const iguais = (lista || []).filter((x) => { return palavrasContidas(chaveNome(x.nome), chave); });
+    return iguais.length ? iguais[0] : null;
+  };
+  const achados = Object.keys(FORA_ONDE).map((k) => { const x = achar(fora[k]); return x ? { onde:FORA_ONDE[k], nome:x.nome } : null; });
+  return achados.filter(Boolean)[0] || null;
+}
+function conciliarFatura(lancs, itens, fora){
   const porRef = Object.create(null), usados = Object.create(null);
   itens.forEach((i) => { if (i.origem) porRef[i.origem] = i; });
   return lancs.map((l) => {
@@ -793,6 +823,9 @@ function conciliarFatura(lancs, itens){
     }
     const mao = acharItemAMao(l, itens, usados);
     if (mao) { usados[mao.id] = true; return Object.assign({}, l, { situacao:'completa', item:mao, motivo:'casa com "' + mao.nome + '", que você digitou' }); }
+    const ja = jaCadastrado(l.nome, fora);
+    if (ja) return Object.assign({}, l, { situacao:'duplicado', item:null, duplicata:ja,
+      motivo:'já está em ' + ja.onde + ' como "' + ja.nome + '": lançar aqui contaria duas vezes no mês' });
     return Object.assign({}, l, { situacao:'novo', item:null,
       motivo:l.incerto ? 'a fatura diz que é parcelado mas não diz qual parcela: entra como cobrança única, confira'
         : l.fraco ? 'li a parcela de um "' + l.atual + '/' + l.total + '" solto na descrição, confira' : '' });
@@ -812,6 +845,54 @@ function sobraramDaFatura(conciliada, itens){
   const vistos = Object.create(null);
   conciliada.forEach((l) => { if (l.item) vistos[l.item.id] = true; });
   return itens.filter((i) => { return i.origem && !vistos[i.id]; });
+}
+function fotoDoItem(i){ return { id:i.id, nome:i.nome, valor:i.valor, parcelas:i.parcelas, total:i.total, origem:i.origem }; }
+function fotoDosItens(itens){ return itens.map(fotoDoItem); }
+function diferencaDeItens(antes, depois){
+  const eraId = Object.create(null), haId = Object.create(null), tocados = [];
+  antes.forEach((i) => { eraId[i.id] = i; });
+  depois.forEach((i) => { haId[i.id] = i; });
+  antes.forEach((i) => {
+    const agora = haId[i.id];
+    if (!agora || JSON.stringify(fotoDoItem(agora)) !== JSON.stringify(i)) tocados.push({ id:i.id, existia:true, antes:i });
+  });
+  depois.forEach((i) => { if (!eraId[i.id]) tocados.push({ id:i.id, existia:false, antes:null }); });
+  return tocados;
+}
+function registrarImportacao(s, dados){
+  s.importacoes.unshift({ id:uid(), em:hojeISO(), hora:horaAgora(), arquivo:dados.arquivo || '', mes:dados.mes || '',
+    lancados:dados.lancados || 0, completados:dados.completados || 0, tirados:dados.tirados || 0,
+    tocados:(dados.tocados || []).slice(0, IMPORT_TOCADOS_MAX) });
+  s.importacoes = s.importacoes.slice(0, IMPORT_MAX);
+  return s.importacoes[0];
+}
+function desfazerImportacao(s, id){
+  const im = s.importacoes.filter((x) => { return x.id === id; })[0];
+  if (!im) return null;
+  const porId = Object.create(null), fora = Object.create(null);
+  s.cartao.itens.forEach((i) => { porId[i.id] = i; });
+  let voltaram = 0, sumiram = 0;
+  im.tocados.forEach((t) => {
+    if (t.existia && t.antes) {
+      if (porId[t.id]) Object.assign(porId[t.id], t.antes); else s.cartao.itens.push(Object.assign({}, t.antes));
+      voltaram++;
+    } else if (porId[t.id]) { fora[t.id] = true; sumiram++; }
+  });
+  s.cartao.itens = s.cartao.itens.filter((i) => { return !fora[i.id]; });
+  s.importacoes = s.importacoes.filter((x) => { return x.id !== id; });
+  return { voltaram, sumiram };
+}
+function importadosSemHistorico(s){
+  const conhecidos = Object.create(null);
+  s.importacoes.forEach((im) => { im.tocados.forEach((t) => { conhecidos[t.id] = true; }); });
+  return s.cartao.itens.filter((i) => { return i.origem && !conhecidos[i.id]; });
+}
+function resumoDaImportacao(im){
+  const partes = [];
+  if (im.lancados) partes.push(quantos(im.lancados, 'compra nova', 'compras novas'));
+  if (im.completados) partes.push(quantos(im.completados, 'item completado', 'itens completados'));
+  if (im.tirados) partes.push(quantos(im.tirados, 'item tirado', 'itens tirados'));
+  return partes.length ? partes.join(', ') : 'nada mudou';
 }
 
 let S = carregar();
@@ -1553,6 +1634,7 @@ function renderCartao(rebuild){
   if (rebuild) el.innerHTML = '<div class="linha linha-cab l-cartao" aria-hidden="true"><span>Descrição</span><span class="n">Valor da parcela</span><span>Parcela atual</span><span></span></div>' +
     (S.cartao.itens.length ? S.cartao.itens.map(linhaCartaoHTML).join('') : vazioTostao('Nada no cartão. Lance a primeira compra no formulário abaixo ou no botão +.', 'feliz'));
   atualizarInfos(el);
+  $('#btnImportacoes').hidden = !S.importacoes.length && !importadosSemHistorico(S).length;
   contar('#ctFatura', R.cartao);
   $('#ctMini').innerHTML = miniColsHTML(PROJ.slice(0, 6).map((p, k) => { return { mes:p.mes, v:p.r.cartao, forte:k === 0 }; }), 'c3');
   mov.aplicarMedidas($('#ctMini'));
@@ -1954,7 +2036,6 @@ const NUVEM = !!(window.google && google.script && google.script.run);
 const sync = { pronto:false, iniciando:true, aplicando:false, versao:0, pendente:false, emVoo:false, timer:null, retry:null, url:'' };
 const CHAVE_VERSAO = CHAVE + ':versao', CHAVE_PENDENTE = CHAVE + ':pendente';
 
-function horaAgora(){ const d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 function statusNuvem(tipo, texto){ const el = $('#syncStatus'); if (!el) return; el.className = 'sync ' + tipo; el.textContent = texto; el.title = texto; }
 function mostrarLinkPlanilha(){ const a = $('#linkPlanilha'); if (a && sync.url) { a.href = sync.url; a.hidden = false; } }
 function guardarVersao(){ local.gravar(CHAVE_VERSAO, String(sync.versao)); }
@@ -2259,8 +2340,9 @@ function faturaMarcados(){
 }
 function atualizarFaturaOk(){
   const m = faturaMarcados(), total = soma(m.map((l) => { return l.valor; }));
-  $('#dftOk').textContent = m.length ? 'Lançar ' + m.length + (m.length === 1 ? ' item' : ' itens') + ' · ' + brl(total) : 'Lançar no cartão';
-  $('#dftOk').disabled = !m.length && !$('#dftLimpar').checked;
+  const travado = !$('#dftOutroMesRot').hidden && !$('#dftOutroMes').checked;
+  $('#dftOk').textContent = travado ? 'Confirme o mês acima' : m.length ? 'Lançar ' + m.length + (m.length === 1 ? ' item' : ' itens') + ' · ' + brl(total) : 'Lançar no cartão';
+  $('#dftOk').disabled = travado || (!m.length && !$('#dftLimpar').checked);
 }
 function renderFaturaResumo(){
   const finais = [];
@@ -2269,22 +2351,32 @@ function renderFaturaResumo(){
     + (faturaAberta.lancs.length >= FATURA_MAX ? ' (só os primeiros que cabem)' : '')
     + (faturaAberta.mes ? ' · fatura de ' + rotuloMesLongo(faturaAberta.mes) : '')
     + (finais.length > 1 ? ' · cartões de final ' + finais.join(' e ') : finais.length ? ' · final ' + finais[0] : '');
-  const outroMes = faturaAberta.mes && faturaAberta.mes !== S.mesRef;
-  $('#dftAviso').hidden = !outroMes;
-  if (outroMes) $('#dftAviso').textContent = 'Esta fatura parece ser de ' + rotuloMesLongo(faturaAberta.mes) + ', e o seu mês de referência é ' + rotuloMesLongo(S.mesRef) + '. Confira antes de lançar.';
+  const outroMes = Boolean(faturaAberta.mes) && faturaAberta.mes !== S.mesRef;
+  const jaVeio = S.importacoes.filter((im) => { return im.arquivo && im.arquivo === faturaAberta.arquivo; })[0];
+  const avisos = [];
+  if (outroMes) avisos.push('Esta fatura é de ' + rotuloMesLongo(faturaAberta.mes) + ', e o seu mês de referência é ' + rotuloMesLongo(S.mesRef) + '.');
+  if (!faturaAberta.mes) avisos.push('Não consegui descobrir de que mês é esta fatura pelas datas do arquivo.');
+  if (jaVeio) avisos.push('Você já importou um arquivo com este nome em ' + dataCurta(jaVeio.em) + (jaVeio.hora ? ' às ' + jaVeio.hora : '') + '.');
+  $('#dftAviso').hidden = !avisos.length;
+  if (avisos.length) $('#dftAviso').textContent = avisos.join(' ') + ' Confira antes de lançar.';
+  $('#dftOutroMesRot').hidden = !outroMes;
+  if (outroMes) {
+    $('#dftOutroMes').checked = false;
+    $('#dftOutroMesTxt').textContent = 'Sim, quero lançar uma fatura de ' + rotuloMesLongo(faturaAberta.mes) + ' estando em ' + rotuloMesLongo(S.mesRef);
+  }
 }
 function remapearFatura(){
   lerMapa();
   if (!relerFatura()) { $('#dftLista').innerHTML = vazioTostao('Com essas colunas eu não consigo ler nenhum lançamento. Tente outra combinação.', 'triste'); $('#dftMapaResumo').textContent = resumoDoMapa(); atualizarFaturaOk(); renderFaturaResumo(); return; }
-  renderFatura();
   renderFaturaResumo();
+  renderFatura();
 }
 function abrirFatura(){
   const d = $('#dlgFatura');
   $('#dftJuntar').checked = false;
   montarMapa();
-  renderFatura();
   renderFaturaResumo();
+  renderFatura();
   if (typeof d.showModal !== 'function') { toast('Este navegador não abre a tela de conferência da fatura.'); return; }
   d.returnValue = ''; d.showModal();
   esperarResposta(d).then((v) => { if (v === 'ok') confirmarFatura(); });
@@ -2299,13 +2391,48 @@ function confirmarFatura(){
   if (mexidos) partes.push(quantos(mexidos, 'item completado', 'itens completados'));
   if (tirar.length) partes.push(quantos(tirar.length, 'item tirado', 'itens tirados'));
   comDesfazer('Fatura conferida: ' + partes.join(', ') + '.', () => {
+    const antes = fotoDosItens(S.cartao.itens);
     if (tirar.length) {
       const fora = Object.create(null);
       tirar.forEach((i) => { fora[i.id] = true; });
       S.cartao.itens = S.cartao.itens.filter((i) => { return !fora[i.id]; });
     }
     aplicarFatura(marcados, S.cartao.itens);
+    const tocados = diferencaDeItens(antes, fotoDosItens(S.cartao.itens));
+    if (tocados.length) registrarImportacao(S, { arquivo:faturaAberta.arquivo, mes:faturaAberta.mes,
+      lancados:novos, completados:mexidos, tirados:tirar.length, tocados });
   });
+}
+
+let orfasAbertas = [];
+function importLinhaHTML(im){
+  const quando = dataCurta(im.em) + (im.hora ? ' às ' + im.hora : '');
+  const det = [quando].concat(im.mes ? ['fatura de ' + rotuloMesLongo(im.mes)] : [], [resumoDaImportacao(im)]).join(' · ');
+  return '<div class="imp-item"><span class="imp-corpo"><b>' + esc(im.arquivo || 'Arquivo sem nome') + '</b><small>' + esc(det) + '</small></span>' +
+    '<button type="button" class="btn btn-sm" data-desfazer="' + esc(im.id) + '">Desfazer</button></div>';
+}
+function orfaLinhaHTML(i, k){
+  return '<label class="fat-linha"><input type="checkbox" data-orfa="' + k + '" checked>' +
+    '<span class="fat-corpo"><b>' + esc(i.nome) + '</b><small>veio de uma importação</small></span>' +
+    '<span class="n fat-valor">' + brl(i.valor) + '</span></label>';
+}
+function renderImportacoes(){
+  orfasAbertas = importadosSemHistorico(S);
+  $('#dimOrfas').hidden = !orfasAbertas.length;
+  if (orfasAbertas.length) {
+    $('#dimOrfasTxt').textContent = 'Encontrei ' + quantos(orfasAbertas.length, 'compra que veio', 'compras que vieram')
+      + ' de importação feita antes deste histórico existir, somando ' + brl(soma(orfasAbertas.map((i) => { return i.valor; })))
+      + '. Desmarque o que você quiser manter no cartão.';
+    $('#dimOrfasLista').innerHTML = orfasAbertas.map(orfaLinhaHTML).join('');
+  }
+  $('#dimLista').innerHTML = S.importacoes.length ? S.importacoes.map(importLinhaHTML).join('')
+    : orfasAbertas.length ? '' : vazioTostao('Nenhuma importação registrada ainda.', 'feliz');
+}
+function abrirImportacoes(){
+  const d = $('#dlgImport');
+  renderImportacoes();
+  if (typeof d.showModal !== 'function') { toast('Este navegador não abre a tela de importações.'); return; }
+  d.returnValue = ''; d.showModal();
 }
 
 let ondeEscolha = 'local';
@@ -2486,6 +2613,7 @@ document.addEventListener('click', (e) => {
     else if (a === 'limpar') pedirLimpeza();
     else if (a === 'importar') $('#arquivoBackup').click();
     else if (a === 'fatura') $('#arquivoFatura').click();
+    else if (a === 'importacoes') abrirImportacoes();
     else if (a === 'onde') abrirOnde();
     else if (a === 'recomecar') confirmar('Recomeçar do zero?', NUVEM ? 'Apaga tudo o que você preencheu, inclusive na planilha do Google, e começa vazio pela tela de boas-vindas. Se quiser guardar, exporte um backup antes.' : 'Apaga tudo o que você preencheu neste navegador e começa vazio pela tela de boas-vindas. Se quiser guardar, exporte um backup antes.', 'Apagar e recomeçar').then((ok) => {
       if (ok) { comDesfazer('Tudo recomeçado.', () => { S = estadoInicial(); }); PREFS.passosOcultos = false; salvarPrefs(); abrirBoasVindas(); }
@@ -2508,6 +2636,25 @@ $('#arquivoFatura').addEventListener('change', (e) => {
 $('#dftJuntar').addEventListener('change', renderFatura);
 $('#dftLista').addEventListener('change', atualizarFaturaOk);
 $('#dftLimpar').addEventListener('change', atualizarFaturaOk);
+$('#dftOutroMes').addEventListener('change', atualizarFaturaOk);
+$('#dimLista').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-desfazer]'); if (!b) return;
+  const im = S.importacoes.filter((x) => { return x.id === b.dataset.desfazer; })[0];
+  if (!im) return;
+  const rotulo = im.mes ? 'de ' + rotuloMesLongo(im.mes) : 'de ' + dataCurta(im.em);
+  comDesfazer('Importação ' + rotulo + ' desfeita: o cartão voltou ao que era antes dela.', () => { desfazerImportacao(S, im.id); });
+  renderImportacoes();
+});
+$('#dimOrfasTirar').addEventListener('click', () => {
+  const marcadas = $$('#dimOrfasLista input[data-orfa]:checked').map((c) => { return orfasAbertas[+c.dataset.orfa]; }).filter(Boolean);
+  if (!marcadas.length) { toast('Nada marcado: o cartão continuou como estava.'); return; }
+  const fora = Object.create(null);
+  marcadas.forEach((i) => { fora[i.id] = true; });
+  comDesfazer(quantos(marcadas.length, 'compra tirada', 'compras tiradas') + ' do cartão.', () => {
+    S.cartao.itens = S.cartao.itens.filter((i) => { return !fora[i.id]; });
+  });
+  renderImportacoes();
+});
 FATURA_PAPEIS.map(([, sel]) => { return sel; }).concat(['#dftFmtNum', '#dftFmtData']).forEach((sel) => {
   $(sel).addEventListener('change', remapearFatura);
 });
