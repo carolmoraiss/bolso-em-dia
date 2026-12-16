@@ -142,6 +142,11 @@
       </header>
       <div class="grade grade-lado">
         <div class="card">
+          <div class="ct-barra">
+            <button type="button" class="btn btn-sm" data-acao="fatura"><span data-icon="subir"></span>Importar fatura (CSV)</button>
+            <p class="hint">Baixe o CSV da fatura no app do banco e traga aqui. Importar o mesmo mês duas vezes não duplica nada: eu reconheço pela data, pelo valor e pela parcela o que já entrou, e só completo o que faltava.</p>
+          </div>
+          <input type="file" id="arquivoFatura" accept="text/csv,.csv" hidden>
           <div class="tabela" id="listaCartao"></div>
           <form class="form-compra" id="formCartao" autocomplete="off">
             <h3>Lançar no cartão</h3>
@@ -383,6 +388,21 @@
 
 <div class="tip" id="tip" role="tooltip" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog id="dlgFatura" class="dlg-larga" aria-labelledby="dftTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dftTit">Conferir a fatura</h2>
+    <p class="hint" id="dftResumo"></p>
+    <p class="aviso-mes" id="dftAviso" hidden></p>
+    <label class="check"><input type="checkbox" id="dftJuntar"><span>Juntar as compras à vista num item só por cartão</span></label>
+    <div class="fat-lista" id="dftLista"></div>
+    <label class="check" id="dftLimparRot" hidden><input type="checkbox" id="dftLimpar"><span id="dftLimparTxt"></span></label>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancel" type="submit">Cancelar</button>
+      <button class="btn btn-primary" value="ok" type="submit" id="dftOk">Lançar no cartão</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlgFechar" aria-labelledby="dfTit">
   <form method="dialog" class="dlg">

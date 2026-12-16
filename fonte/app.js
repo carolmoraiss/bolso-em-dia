@@ -174,7 +174,7 @@ function normalizar(o){
     salario:n(o.salario) || 0,
     margem:n(o.margem) == null ? 10 : Math.min(50, Math.max(0, o.margem)),
     contas:arr(o.contas).map((x) => { return { id:okId(x.id), nome:txt(x.nome), categoria:chaveDe(x.categoria, CATEGORIAS), valor:n(x.valor) || 0, parcelas:parc(x.parcelas) }; }),
-    cartao:{ limite:n(c.limite), fechamento:(n(c.fechamento) >= 1 && c.fechamento <= 31) ? Math.round(c.fechamento) : null, itens:arr(c.itens).map((x) => { const p = parc(x.parcelas); return { id:okId(x.id), nome:txt(x.nome), valor:n(x.valor) || 0, parcelas:p, total:p ? Math.max(parc(x.total) || 0, p) : null }; }) },
+    cartao:{ limite:n(c.limite), fechamento:(n(c.fechamento) >= 1 && c.fechamento <= 31) ? Math.round(c.fechamento) : null, itens:arr(c.itens).map((x) => { const p = parc(x.parcelas); return { id:okId(x.id), nome:txt(x.nome), valor:n(x.valor) || 0, parcelas:p, total:p ? Math.max(parc(x.total) || 0, p) : null, origem:refFatura(x.origem) }; }) },
     anuais:arr(o.anuais, 200).map((x) => { return { id:okId(x.id), nome:txt(x.nome), valor:n(x.valor), mes:(n(x.mes) >= 1 && x.mes <= 12) ? Math.round(x.mes) : null, reservado:n(x.reservado) || 0, parcelas:(parc(x.parcelas) && x.parcelas <= 12) ? parc(x.parcelas) : 1, desconta:x.desconta !== false }; }),
     porquinhos:arr(o.porquinhos, 200).map((x) => {
       const antigoPrazo = x.modo === 'prazo' && !okMes(x.ate);
@@ -500,7 +500,7 @@ function estadoDaPlanilha(abas){
     contas:aba('Contas').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), categoria:chaveDe(txt(r[2]), CATEGORIAS), valor:numero(r[3]) || 0, parcelas:numero(r[4]) }; }),
     cartao:{ limite:numero(cfg.limiteCartao), fechamento:numero(cfg.diaFechamento), itens:aba('Cartão').map((r) => {
       const atual = numero(r[3]), total = numero(r[4]);
-      return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]) || 0, total, parcelas:total ? total - Math.min(atual || 1, total) + 1 : numero(r[5]) };
+      return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]) || 0, total, parcelas:total ? total - Math.min(atual || 1, total) + 1 : numero(r[5]), origem:txt(r[6]) };
     }) },
     anuais:aba('Anuais').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]), mes:numero(r[3]), parcelas:numero(r[4]) || 1, reservado:numero(r[5]) || 0, desconta:!nao(r[6]) }; }),
     porquinhos:aba('Porquinhos').map((r) => {
@@ -521,6 +521,200 @@ function estadoDaPlanilha(abas){
   };
 }
 function ehPlanilhaDoBolso(abas){ return Boolean(abas.Config && abas.Contas && (abas.Config[0] || [])[0] === 'Chave'); }
+
+const CSV_LIMITE = 2 * 1024 * 1024;
+const FATURA_MAX = 500;
+const REF_MAX = 160;
+const RE_PARCELA = /\s*PARC\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/i;
+const RE_PRACA = /\s*\.[A-Za-zÀ-ɏ\s]{2,}\s+BRA\s*$/;
+const FATURA_FORA = { pagamento:'pagamento da fatura, não é gasto novo', estorno:'estorno ou crédito, não é compra' };
+const FATURA_SITUACAO = { novo:'Compras novas', completa:'Completam o que você digitou', atualiza:'Já importadas, com dado novo',
+  repetido:'Já estão iguais no cartão', fora:'Não entram na fatura' };
+const FATURA_ORDEM = ['novo', 'completa', 'atualiza', 'repetido', 'fora'];
+const FATURA_MARCA = { novo:1, completa:1, atualiza:1 };
+
+function quantos(k, um, varios){ return k + ' ' + (k === 1 ? um : varios); }
+function semAcento(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function chaveNome(s){ return semAcento(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+function fatiaRef(s){ return chaveNome(s).replace(/ /g, '-').slice(0, 32); }
+function refFatura(v){
+  const s = String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9:.-]/g, '').slice(0, REF_MAX);
+  return /^[pvg]:/.test(s) ? s : '';
+}
+function separadorCsv(texto){
+  const l = String(texto == null ? '' : texto).replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
+  return l.split(';').length >= l.split(',').length ? ';' : ',';
+}
+function lerCsv(texto, sep){
+  const t = String(texto == null ? '' : texto).replace(/^\uFEFF/, ''), d = sep || separadorCsv(t), linhas = [];
+  let campo = '', linha = [], aspas = false;
+  const fechar = function(){ linha.push(campo); campo = ''; if (linha.some((x) => { return x.trim() !== ''; })) linhas.push(linha); linha = []; };
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charAt(i);
+    if (aspas) {
+      if (c !== '"') { campo += c; continue; }
+      if (t.charAt(i + 1) === '"') { campo += '"'; i++; continue; }
+      aspas = false; continue;
+    }
+    if (c === '"') { aspas = true; continue; }
+    if (c === d) { linha.push(campo); campo = ''; continue; }
+    if (c === '\n') { fechar(); continue; }
+    if (c === '\r') { if (t.charAt(i + 1) === '\n') i++; fechar(); continue; }
+    campo += c;
+  }
+  fechar();
+  return linhas;
+}
+function valorFatura(v){
+  const s = String(v == null ? '' : v).replace(/\s|r\$/gi, '');
+  if (!s) return null;
+  const neg = /^-/.test(s) || /^\(.+\)$/.test(s), corpo = s.replace(/[()+-]/g, '');
+  if (!/^\d+([.,]\d+)*$/.test(corpo)) return null;
+  const limpo = corpo.indexOf(',') >= 0 ? corpo.replace(/\./g, '').replace(',', '.')
+    : /^\d{1,3}(\.\d{3})+$/.test(corpo) ? corpo.replace(/\./g, '') : corpo;
+  const n = Number(limpo);
+  return isFinite(n) ? r2(neg ? -n : n) : null;
+}
+function parcelaDaDescricao(desc){
+  const m = RE_PARCELA.exec(String(desc == null ? '' : desc));
+  if (!m) return null;
+  const atual = +m[1], total = +m[2];
+  return (total >= 1 && total <= 120 && atual >= 1 && atual <= total) ? { atual, total } : null;
+}
+function nomeDoLancamento(desc){
+  const limpo = String(desc == null ? '' : desc).slice(0, 200).replace(/\s+/g, ' ').trim();
+  return limpo.replace(RE_PARCELA, '').replace(RE_PRACA, '').trim().slice(0, 80);
+}
+function mesDaCompra(iso, fechamento){
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
+  const d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  return isFinite(d.getTime()) ? cicloDoBolso(fechamento, d).mes : '';
+}
+function colunasDaFatura(linhas){
+  const cab = (linhas[0] || []).map(chaveNome);
+  const achar = function(re){ return cab.findIndex((c) => { return re.test(c); }); };
+  return { data:achar(/^data/), desc:achar(/descricao|estabelecimento|lancamento|titulo|historico/), valor:achar(/valor|quantia|montante/),
+    cat:achar(/categoria|tipo/), final:achar(/final|cartao/) };
+}
+function ehFaturaCsv(linhas){
+  const c = colunasDaFatura(linhas);
+  return linhas.length > 1 && c.data >= 0 && c.desc >= 0 && c.valor >= 0;
+}
+function tipoDoLancamento(categoria, valor){
+  const c = chaveNome(categoria);
+  if (/pagamento/.test(c)) return 'pagamento';
+  return (/estorno|credito|ajuste|devolucao/.test(c) || valor < 0) ? 'estorno' : 'compra';
+}
+function lancamentosDaFatura(linhas){
+  const c = colunasDaFatura(linhas), vistos = Object.create(null), saida = [];
+  linhas.slice(1).forEach((l) => {
+    if (saida.length >= FATURA_MAX) return;
+    const data = String(l[c.data] == null ? '' : l[c.data]).trim(), valor = valorFatura(l[c.valor]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !valor) return;
+    const descricao = String(l[c.desc] == null ? '' : l[c.desc]).slice(0, 200).replace(/\s+/g, ' ').trim();
+    const final = c.final >= 0 ? String(l[c.final] == null ? '' : l[c.final]).replace(/\D/g, '').slice(-4) : '';
+    const categoria = c.cat >= 0 ? String(l[c.cat] == null ? '' : l[c.cat]).trim() : '';
+    const p = parcelaDaDescricao(descricao), tipo = tipoDoLancamento(categoria, valor);
+    const item = { data, descricao, nome:nomeDoLancamento(descricao) || 'Lançamento sem descrição', valor:Math.abs(valor), final, categoria, tipo,
+      atual:p ? p.atual : null, total:p ? p.total : null, parcelas:p ? p.total - p.atual + 1 : null, quantas:0, ref:'',
+      incerto:!p && /parcel/.test(chaveNome(categoria)) };
+    if (tipo === 'compra') {
+      if (p) item.ref = refFatura(['p', data, final || '0', fatiaRef(item.nome), p.total].join(':'));
+      else {
+        const k = [data, final || '0', fatiaRef(item.nome), Math.round(item.valor * 100)].join(':');
+        vistos[k] = (vistos[k] || 0) + 1;
+        item.ref = refFatura('v:' + k + ':' + vistos[k]);
+      }
+    }
+    saida.push(item);
+  });
+  return saida;
+}
+function mesDaFatura(lancs, fechamento){
+  const votos = Object.create(null);
+  lancs.forEach((l) => {
+    if (l.tipo !== 'compra') return;
+    const m = mesDaCompra(l.data, fechamento);
+    if (!m) return;
+    const alvo = l.total ? somarMes(m, l.atual - 1) : m;
+    votos[alvo] = (votos[alvo] || 0) + 1;
+  });
+  const chaves = Object.keys(votos);
+  if (!chaves.length) return '';
+  chaves.sort((a, b) => { return votos[b] - votos[a] || b.localeCompare(a); });
+  return chaves[0];
+}
+function agruparAVista(lancs, mesFatura){
+  const grupos = Object.create(null), ordem = [], saida = [];
+  lancs.forEach((l) => {
+    if (l.tipo !== 'compra' || l.total) { saida.push(l); return; }
+    const chave = l.final || '0';
+    if (!grupos[chave]) {
+      grupos[chave] = { data:l.data, descricao:'', nome:'', valor:0, final:l.final, categoria:l.categoria, tipo:'compra',
+        atual:null, total:null, parcelas:null, quantas:0, ref:refFatura('g:' + (mesFatura || 'sem-mes') + ':' + chave) };
+      ordem.push(chave);
+    }
+    const g = grupos[chave];
+    g.valor = r2(g.valor + l.valor);
+    g.quantas += 1;
+    if (l.data > g.data) g.data = l.data;
+  });
+  ordem.forEach((chave) => {
+    const g = grupos[chave];
+    g.nome = 'Compras à vista' + (mesFatura ? ' de ' + MESES_LONGOS[mesNum(mesFatura) - 1] : '') + (chave === '0' ? '' : ' (final ' + chave + ')');
+    saida.push(g);
+  });
+  return saida;
+}
+function parecidoNome(a, b){
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const menor = a.length <= b.length ? a : b, maior = a.length <= b.length ? b : a;
+  return menor.length >= 4 && maior.indexOf(menor) >= 0;
+}
+function acharItemAMao(l, itens, usados){
+  const chave = chaveNome(l.nome);
+  if (!chave) return null;
+  const cand = itens.filter((i) => { return !i.origem && !usados[i.id] && parecidoNome(chaveNome(i.nome), chave); });
+  if (!cand.length) return null;
+  const mesmoValor = cand.filter((i) => { return Math.abs(r2(i.valor) - l.valor) < 0.01; });
+  if (mesmoValor.length) return mesmoValor[0];
+  if (!l.total) return null;
+  const mesmoTotal = cand.filter((i) => { return (i.total || null) === l.total; });
+  return mesmoTotal.length ? mesmoTotal[0] : null;
+}
+function conciliarFatura(lancs, itens){
+  const porRef = Object.create(null), usados = Object.create(null);
+  itens.forEach((i) => { if (i.origem) porRef[i.origem] = i; });
+  return lancs.map((l) => {
+    if (l.tipo !== 'compra') return Object.assign({}, l, { situacao:'fora', item:null, motivo:FATURA_FORA[l.tipo] || '' });
+    const antigo = l.ref ? porRef[l.ref] : null;
+    if (antigo) {
+      const igual = Math.abs(r2(antigo.valor) - l.valor) < 0.01 && (antigo.total || 1) === (l.total || 1) && (antigo.parcelas || 1) === (l.parcelas || 1);
+      return Object.assign({}, l, { situacao:igual ? 'repetido' : 'atualiza', item:antigo,
+        motivo:igual ? 'já entrou numa importação anterior' : 'a fatura traz valor ou parcela diferente' });
+    }
+    const mao = acharItemAMao(l, itens, usados);
+    if (mao) { usados[mao.id] = true; return Object.assign({}, l, { situacao:'completa', item:mao, motivo:'casa com "' + mao.nome + '", que você digitou' }); }
+    return Object.assign({}, l, { situacao:'novo', item:null,
+      motivo:l.incerto ? 'a fatura diz que é parcelado mas não diz qual parcela: entra como cobrança única, confira' : '' });
+  });
+}
+function aplicarFatura(escolhidos, itens){
+  escolhidos.forEach((l) => {
+    const valor = r2(l.valor), total = l.total || 1, parcelas = l.parcelas || 1, origem = refFatura(l.ref);
+    const atual = l.item ? itens.filter((x) => { return x.id === l.item.id; })[0] : null;
+    if (!atual) { itens.push({ id:uid(), nome:l.nome, valor, parcelas, total, origem }); return; }
+    atual.valor = valor; atual.total = total; atual.parcelas = parcelas; atual.origem = origem;
+    if (!atual.nome) atual.nome = l.nome;
+  });
+  return itens;
+}
+function sobraramDaFatura(conciliada, itens){
+  const vistos = Object.create(null);
+  conciliada.forEach((l) => { if (l.item) vistos[l.item.id] = true; });
+  return itens.filter((i) => { return i.origem && !vistos[i.id]; });
+}
 
 let S = carregar();
 const PREFS = carregarPrefs();
@@ -1856,6 +2050,89 @@ function aplicarImport(o){
     .then((ok) => { if (ok) trocar(); });
 }
 
+let faturaAberta = null;
+function importarFatura(f, codificacao){
+  if (f.size > CSV_LIMITE) { toast('Esse arquivo é grande demais para ser uma fatura em CSV.'); return; }
+  const rd = new FileReader();
+  rd.onerror = function(){ toast('Não consegui ler esse arquivo.'); };
+  rd.onload = function(){
+    const texto = String(rd.result);
+    if (!codificacao && texto.indexOf('\uFFFD') >= 0) { importarFatura(f, 'windows-1252'); return; }
+    const linhas = lerCsv(texto);
+    if (!ehFaturaCsv(linhas)) { toast('Não reconheci esse CSV como fatura: preciso das colunas de data, descrição e valor.'); return; }
+    const lancs = lancamentosDaFatura(linhas);
+    if (!lancs.length) { toast('Esse CSV não tem nenhum lançamento que eu consiga ler.'); return; }
+    faturaAberta = { arquivo:String(f.name || 'fatura.csv'), lancs, mes:mesDaFatura(lancs, S.cartao.fechamento), conciliada:[] };
+    abrirFatura();
+  };
+  rd.readAsText(f, codificacao || 'utf-8');
+}
+function faturaLinhaHTML(l, k){
+  const trava = l.situacao === 'repetido' || l.situacao === 'fora';
+  const quanto = l.total ? 'parcela ' + l.atual + ' de ' + l.total : l.quantas ? l.quantas + (l.quantas === 1 ? ' compra' : ' compras') : 'à vista';
+  const detalhe = [dataCurta(l.data), quanto].concat(l.final ? ['final ' + l.final] : [], l.motivo ? [l.motivo] : []).join(' · ');
+  return '<label class="fat-linha"><input type="checkbox" data-fat="' + k + '"' + (FATURA_MARCA[l.situacao] && !trava ? ' checked' : '') + (trava ? ' disabled' : '') + '>' +
+    '<span class="fat-corpo"><b>' + esc(l.nome) + '</b><small>' + esc(detalhe) + '</small></span>' +
+    '<span class="n fat-valor">' + brl(l.valor) + '</span></label>';
+}
+function renderFatura(){
+  const base = $('#dftJuntar').checked ? agruparAVista(faturaAberta.lancs, faturaAberta.mes) : faturaAberta.lancs;
+  faturaAberta.conciliada = conciliarFatura(base, S.cartao.itens);
+  const porSituacao = FATURA_ORDEM.map((s) => {
+    return { s, linhas:faturaAberta.conciliada.map((l, k) => { return { l, k }; }).filter((x) => { return x.l.situacao === s; }) };
+  }).filter((g) => { return g.linhas.length; });
+  $('#dftLista').innerHTML = porSituacao.map((g) => {
+    return '<h3 class="fat-grupo">' + FATURA_SITUACAO[g.s] + ' <small>(' + g.linhas.length + ')</small></h3>' + g.linhas.map((x) => { return faturaLinhaHTML(x.l, x.k); }).join('');
+  }).join('');
+  const sobrando = sobraramDaFatura(faturaAberta.conciliada, S.cartao.itens);
+  $('#dftLimparRot').hidden = !sobrando.length;
+  $('#dftLimpar').checked = false;
+  if (sobrando.length) $('#dftLimparTxt').textContent = 'Tirar do cartão ' + quantos(sobrando.length, 'compra importada', 'compras importadas') + ' que não vieram nesta fatura';
+  atualizarFaturaOk();
+}
+function faturaMarcados(){
+  return $$('#dftLista input[data-fat]:checked').map((c) => { return faturaAberta.conciliada[+c.dataset.fat]; }).filter(Boolean);
+}
+function atualizarFaturaOk(){
+  const m = faturaMarcados(), total = soma(m.map((l) => { return l.valor; }));
+  $('#dftOk').textContent = m.length ? 'Lançar ' + m.length + (m.length === 1 ? ' item' : ' itens') + ' · ' + brl(total) : 'Lançar no cartão';
+  $('#dftOk').disabled = !m.length && !$('#dftLimpar').checked;
+}
+function abrirFatura(){
+  const d = $('#dlgFatura'), finais = [];
+  faturaAberta.lancs.forEach((l) => { if (l.final && finais.indexOf(l.final) < 0) finais.push(l.final); });
+  $('#dftJuntar').checked = false;
+  renderFatura();
+  $('#dftResumo').textContent = faturaAberta.arquivo + ' · ' + quantos(faturaAberta.lancs.length, 'lançamento', 'lançamentos')
+    + (faturaAberta.lancs.length >= FATURA_MAX ? ' (só os primeiros que cabem)' : '')
+    + (faturaAberta.mes ? ' · fatura de ' + rotuloMesLongo(faturaAberta.mes) : '')
+    + (finais.length > 1 ? ' · cartões de final ' + finais.join(' e ') : finais.length ? ' · final ' + finais[0] : '');
+  const outroMes = faturaAberta.mes && faturaAberta.mes !== S.mesRef;
+  $('#dftAviso').hidden = !outroMes;
+  if (outroMes) $('#dftAviso').textContent = 'Esta fatura parece ser de ' + rotuloMesLongo(faturaAberta.mes) + ', e o seu mês de referência é ' + rotuloMesLongo(S.mesRef) + '. Confira antes de lançar.';
+  if (typeof d.showModal !== 'function') { toast('Este navegador não abre a tela de conferência da fatura.'); return; }
+  d.returnValue = ''; d.showModal();
+  esperarResposta(d).then((v) => { if (v === 'ok') confirmarFatura(); });
+}
+function confirmarFatura(){
+  const marcados = faturaMarcados(), tirar = $('#dftLimpar').checked ? sobraramDaFatura(faturaAberta.conciliada, S.cartao.itens) : [];
+  if (!marcados.length && !tirar.length) { toast('Nada marcado: o cartão continuou como estava.'); return; }
+  const novos = marcados.filter((l) => { return l.situacao === 'novo'; }).length;
+  const mexidos = marcados.length - novos;
+  const partes = [];
+  if (novos) partes.push(quantos(novos, 'compra lançada', 'compras lançadas'));
+  if (mexidos) partes.push(quantos(mexidos, 'item completado', 'itens completados'));
+  if (tirar.length) partes.push(quantos(tirar.length, 'item tirado', 'itens tirados'));
+  comDesfazer('Fatura conferida: ' + partes.join(', ') + '.', () => {
+    if (tirar.length) {
+      const fora = Object.create(null);
+      tirar.forEach((i) => { fora[i.id] = true; });
+      S.cartao.itens = S.cartao.itens.filter((i) => { return !fora[i.id]; });
+    }
+    aplicarFatura(marcados, S.cartao.itens);
+  });
+}
+
 let ondeEscolha = 'local';
 function renderAvisoOnde(){
   const el = $('#avisoOnde'), marca = NUVEM || PREFS.modo !== 'google' || !PREFS.google ? '' : PREFS.google;
@@ -2031,6 +2308,7 @@ document.addEventListener('click', (e) => {
     else if (a === 'exportar') exportarBackup();
     else if (a === 'limpar') pedirLimpeza();
     else if (a === 'importar') $('#arquivoBackup').click();
+    else if (a === 'fatura') $('#arquivoFatura').click();
     else if (a === 'onde') abrirOnde();
     else if (a === 'recomecar') confirmar('Recomeçar do zero?', NUVEM ? 'Apaga tudo o que você preencheu, inclusive na planilha do Google, e começa vazio pela tela de boas-vindas. Se quiser guardar, exporte um backup antes.' : 'Apaga tudo o que você preencheu neste navegador e começa vazio pela tela de boas-vindas. Se quiser guardar, exporte um backup antes.', 'Apagar e recomeçar').then((ok) => {
       if (ok) { comDesfazer('Tudo recomeçado.', () => { S = estadoInicial(); }); PREFS.passosOcultos = false; salvarPrefs(); abrirBoasVindas(); }
@@ -2045,6 +2323,14 @@ $('#arquivoBackup').addEventListener('change', (e) => {
   e.target.value = '';
   if (f) importarArquivo(f);
 });
+$('#arquivoFatura').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (f) importarFatura(f);
+});
+$('#dftJuntar').addEventListener('change', renderFatura);
+$('#dftLista').addEventListener('change', atualizarFaturaOk);
+$('#dftLimpar').addEventListener('change', atualizarFaturaOk);
 
 function previewCompra(){
   const valor = lerDinheiro($('#fcValor').value), tot = lerInteiro($('#fcTotal').value), p = $('#fcPreview');
