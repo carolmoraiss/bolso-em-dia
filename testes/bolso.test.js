@@ -75,7 +75,8 @@ function carregarPagina() {
   vm.runInContext(`var window = this, localStorage; (function(){ ${logica}${cripto}
     this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, lerTaxaBcb, urlBcb, linkPlanilha, lerZip, abasDoXlsx, estadoDaPlanilha, ehPlanilhaDoBolso, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc,
       lerCsv, separadorCsv, valorFatura, parcelaDaDescricao, nomeDoLancamento, perfilDaFatura, formatoNumero, formatoData, dataFatura, lancamentosDaFatura, mesDaFatura, agruparAVista, conciliarFatura, aplicarFatura, sobraramDaFatura, refFatura, totalNegativadas, faixaDoScore,
-      fotoDosItens, diferencaDeItens, registrarImportacao, desfazerImportacao, importadosSemHistorico, jaCadastrado }; }).call(this);`, ctx);
+      fotoDosItens, diferencaDeItens, registrarImportacao, desfazerImportacao, importadosSemHistorico, jaCadastrado,
+      migrar, DADOS_ATUAL, lerDinheiro, lerInteiro, parcelasRestantes, parcelaAtual, ritmoAnualBesteira, projetar, somarMes }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
@@ -150,6 +151,8 @@ function exemplo() {
     besteira: { teto: 300, gastos: [{ id: 'b1', data: '2027-01-05', desc: 'Café', cat: 'lanche', valor: 25, mes: '2027-01' }] },
     score: { valor: 720, em: '2026-12-01' },
     negativadas: [{ id: 'n1', nome: 'Cartão antigo', valor: 1800, em: '2025-06-10' }],
+    importacoes: [{ id: 'im1', em: '2026-12-16', hora: '14:30', arquivo: 'fatura.csv', mes: '2026-12', lancados: 1, completados: 1, tirados: 0,
+      tocados: [{ id: 'k1', existia: true, antes: { id: 'k1', nome: 'Fone', valor: 80, parcelas: 3, total: 3, origem: '' } }, { id: 'k2', existia: false, antes: null }] }],
     historico: [], quitadas: [], taxas: { cdi: 13.65, ipca: 4.63, cdiEm: '2026-11-27', ipcaEm: '2026-10-01', buscadoEm: '2026-11-30' },
     fgts: { ativo: true, saldo: 10000, bruto: 5000, aliquota: 8, tr: 0.15, decimo: true, ferias: 3 }
   });
@@ -813,6 +816,8 @@ test('score: só aceita de 0 a 1000 e guarda a data da consulta', () => {
   assert.equal(pg.normalizar({ score: { valor: 701.6, em: 'ontem' } }).score.valor, 702, 'arredonda');
   assert.equal(pg.normalizar({ score: { valor: 700, em: 'ontem' } }).score.em, '', 'data inválida vira vazio');
   assert.equal(pg.normalizar({}).score.valor, null);
+  assert.equal(pg.normalizar({ score: { valor: null } }).score.valor, null, 'score nunca consultado não pode virar zero ao recarregar');
+  assert.equal(pg.normalizar(JSON.parse(JSON.stringify(pg.estadoInicial()))).score.valor, null, 'nem depois de passar pelo localStorage');
   assert.equal(pg.estadoInicial().score.em, '');
 });
 
@@ -963,6 +968,109 @@ test('servidor: o histórico de importações vai e volta pela planilha', () => 
   assert.equal(volta.importacoes[0].tocados[1].existia, false);
   const aba = planilha.getSheetByName('Importações');
   assert.equal(aba.getRange(1, 9, 1, 1).getValues()[0][0], 'Como estava antes (não mexa)');
+});
+
+function chavesDe(o) {
+  const fora = [];
+  const andar = (x) => {
+    if (Array.isArray(x)) { x.forEach(andar); return; }
+    if (!x || typeof x !== 'object') return;
+    Object.keys(x).forEach((k) => { if (fora.indexOf(k) < 0) fora.push(k); andar(x[k]); });
+  };
+  andar(o);
+  return fora;
+}
+
+test('estado: o estado inicial atravessa o funil de normalização sem mudar nada', () => {
+  const ini = pg.estadoInicial();
+  const funilado = pg.normalizar(JSON.parse(JSON.stringify(ini)));
+  const chaves = Array.from(new Set(chavesDe(ini).concat(chavesDe(funilado)))).sort();
+  assert.equal(JSON.stringify(funilado, chaves), JSON.stringify(ini, chaves), 'normalizar(estadoInicial()) tem que devolver estadoInicial()');
+  assert.equal(ini.dados, pg.DADOS_ATUAL);
+  assert.equal(ini.cartao.fechamento, null);
+});
+
+test('estado: migrar carimba a versão atual e a data de início, sem mexer no resto', () => {
+  const velho = pg.normalizar({ dados: 1, salario: 2000, contas: [], perfil: { nome: 'Ana', criadoEm: '' } });
+  assert.deepEqual([velho.dados, velho.perfil.criadoEm], [1, '']);
+  const novo = pg.migrar(velho);
+  assert.equal(novo.dados, pg.DADOS_ATUAL);
+  assert.match(novo.perfil.criadoEm, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(novo.salario, 2000, 'migrar não mexe nos dados');
+  const comData = pg.migrar(pg.normalizar({ contas: [], perfil: { criadoEm: '2024-05-06' } }));
+  assert.equal(comData.perfil.criadoEm, '2024-05-06', 'não sobrescreve a data de quem já tem');
+});
+
+test('digitação: o leitor de dinheiro entende os jeitos de escrever e nunca devolve negativo', () => {
+  assert.equal(pg.lerDinheiro('1.234,56'), 1234.56);
+  assert.equal(pg.lerDinheiro('R$ 1.234,56'), 1234.56);
+  assert.equal(pg.lerDinheiro('1.234'), 1234, 'ponto de milhar');
+  assert.equal(pg.lerDinheiro('1.23'), 1.23, 'ponto decimal quando não é milhar');
+  assert.equal(pg.lerDinheiro('1.234.567'), 1234567);
+  assert.equal(pg.lerDinheiro('12,5'), 12.5);
+  assert.equal(pg.lerDinheiro('0,005'), 0.01, 'arredonda em duas casas');
+  assert.equal(pg.lerDinheiro('-50'), 0, 'negativo vira zero');
+  assert.equal(pg.lerDinheiro('110,1234', 4), 110.1234, 'taxa guarda quatro casas');
+  for (const ruim of ['', 'abc', null, undefined]) assert.equal(pg.lerDinheiro(ruim), null, String(ruim));
+  assert.equal(pg.lerInteiro('12x'), 12);
+  assert.equal(pg.lerInteiro('2000'), 2000);
+  for (const ruim of ['0', '', 'abc', null]) assert.equal(pg.lerInteiro(ruim), null, String(ruim));
+});
+
+test('cartão: parcela atual e parcelas restantes são a mesma regra nos dois sentidos', () => {
+  assert.equal(pg.parcelasRestantes(2, 5), 4);
+  assert.equal(pg.parcelasRestantes(1, 1), 1);
+  assert.equal(pg.parcelasRestantes(9, 5), 1, 'parcela maior que o total trava na última');
+  assert.equal(pg.parcelasRestantes(0, 5), 5, 'sem parcela atual começa da primeira');
+  assert.equal(pg.parcelasRestantes(3, null), null, 'sem total é cobrança de todo mês');
+  for (let total = 1; total <= 12; total++) {
+    for (let atual = 1; atual <= total; atual++) {
+      const restantes = pg.parcelasRestantes(atual, total);
+      assert.equal(pg.parcelaAtual({ total, parcelas: restantes }), atual, `${atual}/${total}`);
+    }
+  }
+  assert.equal(pg.parcelaAtual({ total: null, parcelas: 3 }), null);
+});
+
+test('besteiras: o ritmo anual sai da média dos últimos meses fechados, ou do mês atual quando não há histórico', () => {
+  const comHistorico = pg.normalizar({ salario: 4000, contas: [], mesRef: '2027-01',
+    besteira: { teto: 300, gastos: [{ id: 'b1', data: '2027-01-02', desc: 'Café', cat: 'lanche', valor: 40, mes: '2027-01' }] },
+    historico: [['2026-06', 9999], ['2026-07', 100], ['2026-08', 200], ['2026-09', 300], ['2026-10', 400], ['2026-11', 500], ['2026-12', 600]]
+      .map(([mes, besteira]) => ({ mes, besteira })) });
+  const ritmo = pg.ritmoAnualBesteira(comHistorico, pg.resumo(comHistorico));
+  assert.deepEqual([ritmo.valor, ritmo.media], [4200, true], 'média de 350 nos seis últimos, o 2026-06 fica de fora');
+
+  const semHistorico = pg.normalizar({ salario: 4000, contas: [], mesRef: '2027-01',
+    besteira: { teto: 300, gastos: [{ id: 'b1', data: '2027-01-02', desc: 'Café', cat: 'lanche', valor: 40, mes: '2027-01' }] } });
+  const nesseRitmo = pg.ritmoAnualBesteira(semHistorico, pg.resumo(semHistorico));
+  assert.deepEqual([nesseRitmo.valor, nesseRitmo.media], [480, false], 'sem histórico, projeta o gasto deste mês');
+});
+
+test('projeção: os próximos 12 meses são exatamente fechar o mês 12 vezes', () => {
+  const proj = pg.projetar(exemplo(), 12);
+  let s = exemplo();
+  assert.equal(proj.length, 12);
+  for (let i = 0; i < 12; i++) {
+    const passo = pg.avancarMes(s, true, true);
+    assert.equal(proj[i].mes, s.mesRef, `mês ${i}`);
+    assert.equal(JSON.stringify(proj[i].r), JSON.stringify(passo.resumo), `resumo de ${s.mesRef}`);
+    assert.equal(JSON.stringify(proj[i].eventos), JSON.stringify(passo.eventos), `eventos de ${s.mesRef}`);
+    s = passo.estado;
+  }
+  assert.equal(s.mesRef, pg.somarMes(exemplo().mesRef, 12));
+});
+
+test('importar: o histórico de importações volta junto na planilha baixada em .xlsx', async () => {
+  const planilha = criarPlanilha();
+  const srv = carregarServidor(planilha);
+  const dados = exemplo();
+  assert.equal(dados.importacoes.length, 1, 'o exemplo precisa ter histórico para este teste valer');
+  srv.salvarDados(JSON.stringify(dados), 0);
+  const volta = pg.normalizar(pg.estadoDaPlanilha(await pg.abasDoXlsx(xlsxDaPlanilha(planilha))));
+  assert.equal(volta.importacoes.length, 1, 'a aba Importações não pode ser ignorada na leitura do .xlsx');
+  assert.equal(volta.importacoes[0].arquivo, 'fatura.csv');
+  assert.equal(volta.importacoes[0].hora, '14:30');
+  assert.equal(JSON.stringify(volta.importacoes[0].tocados), JSON.stringify(dados.importacoes[0].tocados), 'o desfazer sobrevive ao vai-e-vem');
 });
 
 test('fatura: o cruzamento com outras seções não confunde nome parecido', () => {
