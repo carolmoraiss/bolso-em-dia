@@ -2330,7 +2330,7 @@ function faturaLinhaHTML(l, k){
 function renderFatura(){
   $('#dftMapaResumo').textContent = resumoDoMapa();
   const base = $('#dftJuntar').checked ? agruparAVista(faturaAberta.lancs, faturaAberta.mes) : faturaAberta.lancs;
-  faturaAberta.conciliada = conciliarFatura(base, S.cartao.itens);
+  faturaAberta.conciliada = conciliarFatura(base, S.cartao.itens, { contas:S.contas, anuais:S.anuais });
   const porSituacao = FATURA_ORDEM.map((s) => {
     return { s, linhas:faturaAberta.conciliada.map((l, k) => { return { l, k }; }).filter((x) => { return x.l.situacao === s; }) };
   }).filter((g) => { return g.linhas.length; });
