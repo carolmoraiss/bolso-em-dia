@@ -444,7 +444,11 @@ dialog::backdrop{background:rgb(10 20 17 / 50%)}
 .ct-barra .hint{flex:1 1 220px;margin:0}
 dialog.dlg-larga{width:min(680px,calc(100% - 32px))}
 .fat-aviso{margin:0;padding:10px 12px;border-radius:var(--r-md);background:var(--warn-soft);color:var(--warn-ink);font-size:.88rem}
-.fat-lista{display:grid;gap:4px;max-height:46vh;overflow-y:auto;padding-right:4px}
+.fat-mapa{padding:12px 14px}
+.fat-mapa .hint{margin:8px 0 10px}
+.fat-mapa-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fat-mapa-grade select{width:100%;border:0;background:none;color:inherit;font:inherit}
+.fat-lista{display:grid;gap:4px;max-height:38vh;overflow-y:auto;padding-right:4px}
 .fat-grupo{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 2px}
 .fat-grupo:first-child{margin-top:0}
 .fat-grupo small{text-transform:none;letter-spacing:0;color:var(--faint)}

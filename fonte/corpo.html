@@ -394,6 +394,19 @@
     <h2 id="dftTit">Conferir a fatura</h2>
     <p class="hint" id="dftResumo"></p>
     <p class="fat-aviso" id="dftAviso" hidden></p>
+    <details class="card dobra fat-mapa" data-dobra>
+      <summary><h3>Como eu li o arquivo</h3><span class="dobra-resumo" id="dftMapaResumo"></span></summary>
+      <p class="hint">Se eu errei alguma coluna, corrija aqui e a lista abaixo se refaz. Vale para qualquer banco, mesmo um que eu nunca tenha visto.</p>
+      <div class="fat-mapa-grade">
+        <label class="campo-rot"><span class="lbl">Data</span><span class="cx boxed"><select id="dftColData"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Descrição</span><span class="cx boxed"><select id="dftColDesc"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Valor</span><span class="cx boxed"><select id="dftColValor"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Final do cartão</span><span class="cx boxed"><select id="dftColFinal"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Categoria</span><span class="cx boxed"><select id="dftColCat"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Números</span><span class="cx boxed"><select id="dftFmtNum"><option value="br">1.234,56</option><option value="en">1,234.56</option></select></span></label>
+        <label class="campo-rot"><span class="lbl">Datas</span><span class="cx boxed"><select id="dftFmtData"><option value="dmy">31/12/2026</option><option value="iso">2026-12-31</option><option value="mdy">12/31/2026</option></select></span></label>
+      </div>
+    </details>
     <label class="check"><input type="checkbox" id="dftJuntar"><span>Juntar as compras à vista num item só por cartão</span></label>
     <div class="fat-lista" id="dftLista"></div>
     <label class="check" id="dftLimparRot" hidden><input type="checkbox" id="dftLimpar"><span id="dftLimparTxt"></span></label>

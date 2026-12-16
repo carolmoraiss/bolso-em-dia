@@ -525,8 +525,15 @@ function ehPlanilhaDoBolso(abas){ return Boolean(abas.Config && abas.Contas && (
 const CSV_LIMITE = 2 * 1024 * 1024;
 const FATURA_MAX = 500;
 const REF_MAX = 160;
-const RE_PARCELA = /\s*PARC\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/i;
+const SEPARADORES = [';', ',', '\t', '|'];
+const RES_PARCELA = [
+  { re:/\s*PARC\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/i, fraco:false },
+  { re:/\s*[-–]?\s*parcela\s*(\d{1,3})\s*(?:\/|\s+de\s+)\s*(\d{1,3})\s*$/i, fraco:false },
+  { re:/\s*\(\s*(\d{1,2})\s*(?:\/|\s+de\s+)\s*(\d{1,3})\s*\)\s*$/, fraco:false },
+  { re:/\s*[-–]?\s*(\d{1,2})\s*\/\s*(\d{1,3})\s*$/, fraco:true }
+];
 const RE_PRACA = /\s*\.[A-Za-zÀ-ɏ\s]{2,}\s+BRA\s*$/;
+const RE_SALDO = /saldo|balance|limite|anterior/;
 const FATURA_FORA = { pagamento:'pagamento da fatura, não é gasto novo', estorno:'estorno ou crédito, não é compra' };
 const FATURA_SITUACAO = { novo:'Compras novas', completa:'Completam o que você digitou', atualiza:'Já importadas, com dado novo',
   repetido:'Já estão iguais no cartão', fora:'Não entram na fatura' };
@@ -542,8 +549,19 @@ function refFatura(v){
   return /^[pvg]:/.test(s) ? s : '';
 }
 function separadorCsv(texto){
-  const l = String(texto == null ? '' : texto).replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
-  return l.split(';').length >= l.split(',').length ? ';' : ',';
+  const amostra = String(texto == null ? '' : texto).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => { return l.trim() !== ''; }).slice(0, 30);
+  if (!amostra.length) return ';';
+  let melhor = ';', nota = -1;
+  SEPARADORES.forEach((sep) => {
+    const contas = Object.create(null);
+    amostra.forEach((l) => { const k = l.split(sep).length; contas[k] = (contas[k] || 0) + 1; });
+    const chaves = Object.keys(contas).filter((k) => { return +k > 1; });
+    if (!chaves.length) return;
+    chaves.sort((a, b) => { return contas[b] - contas[a] || +b - +a; });
+    const atual = contas[chaves[0]] * (+chaves[0]);
+    if (atual > nota) { nota = atual; melhor = sep; }
+  });
+  return melhor;
 }
 function lerCsv(texto, sep){
   const t = String(texto == null ? '' : texto).replace(/^\uFEFF/, ''), d = sep || separadorCsv(t), linhas = [];
@@ -565,59 +583,129 @@ function lerCsv(texto, sep){
   fechar();
   return linhas;
 }
-function valorFatura(v){
-  const s = String(v == null ? '' : v).replace(/\s|r\$/gi, '');
+function corpoDoValor(v){
+  const s = String(v == null ? '' : v).replace(/\s|r\$|brl/gi, '');
   if (!s) return null;
-  const neg = /^-/.test(s) || /^\(.+\)$/.test(s), corpo = s.replace(/[()+-]/g, '');
-  if (!/^\d+([.,]\d+)*$/.test(corpo)) return null;
-  const limpo = corpo.indexOf(',') >= 0 ? corpo.replace(/\./g, '').replace(',', '.')
-    : /^\d{1,3}(\.\d{3})+$/.test(corpo) ? corpo.replace(/\./g, '') : corpo;
+  const corpo = s.replace(/[()+-]/g, '');
+  return /^\d+([.,]\d+)*$/.test(corpo) ? { corpo, neg:/^-/.test(s) || /^\(.+\)$/.test(s) } : null;
+}
+function formatoNumero(valores){
+  let br = 0, en = 0;
+  valores.forEach((v) => {
+    const p = corpoDoValor(v);
+    if (!p) return;
+    if (/,\d{1,2}$/.test(p.corpo)) br += 1;
+    else if (/\.\d{1,2}$/.test(p.corpo)) en += 1;
+    else if (/^\d{1,3}(\.\d{3})+$/.test(p.corpo)) br += 1;
+    else if (/^\d{1,3}(,\d{3})+$/.test(p.corpo)) en += 1;
+  });
+  return en > br ? 'en' : 'br';
+}
+function valorFatura(v, formato){
+  const p = corpoDoValor(v);
+  if (!p) return null;
+  const limpo = formato === 'en' ? p.corpo.replace(/,/g, '')
+    : p.corpo.indexOf(',') >= 0 ? p.corpo.replace(/\./g, '').replace(',', '.')
+      : /^\d{1,3}(\.\d{3})+$/.test(p.corpo) ? p.corpo.replace(/\./g, '') : p.corpo;
   const n = Number(limpo);
-  return isFinite(n) ? r2(neg ? -n : n) : null;
+  return isFinite(n) ? r2(p.neg ? -n : n) : null;
+}
+function pedacosDeData(v){
+  const m = /^(\d{1,4})[-/.](\d{1,2})[-/.](\d{2,4})/.exec(String(v == null ? '' : v).trim());
+  return m ? [+m[1], +m[2], +m[3]] : null;
+}
+function formatoData(valores){
+  let iso = 0, dia = 0, mes = 0;
+  valores.forEach((v) => {
+    const p = pedacosDeData(v);
+    if (!p) return;
+    if (p[0] > 31) { iso += 1; return; }
+    if (p[0] > 12) dia += 1;
+    else if (p[1] > 12) mes += 1;
+  });
+  if (iso > dia + mes) return 'iso';
+  return mes > dia ? 'mdy' : 'dmy';
+}
+function dataFatura(v, formato){
+  const p = pedacosDeData(v);
+  if (!p) return '';
+  const [a, b, c] = p;
+  let ano, m, d;
+  if (formato === 'iso') { ano = a; m = b; d = c; }
+  else if (formato === 'mdy') { ano = c; m = a; d = b; }
+  else { ano = c; m = b; d = a; }
+  if (ano < 100) ano += ano < 70 ? 2000 : 1900;
+  if (!(ano >= 1970 && ano <= 2999) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return '';
+  if (d > new Date(ano, m, 0).getDate()) return '';
+  return ano + '-' + pad2(m) + '-' + pad2(d);
 }
 function parcelaDaDescricao(desc){
-  const m = RE_PARCELA.exec(String(desc == null ? '' : desc));
-  if (!m) return null;
-  const atual = +m[1], total = +m[2];
-  return (total >= 1 && total <= 120 && atual >= 1 && atual <= total) ? { atual, total } : null;
+  const s = String(desc == null ? '' : desc).slice(0, 200).replace(/\s+/g, ' ').trim();
+  for (const p of RES_PARCELA) {
+    const m = p.re.exec(s);
+    if (!m) continue;
+    const atual = +m[1], total = +m[2];
+    if (total >= 2 && total <= 120 && atual >= 1 && atual <= total) return { atual, total, fraco:p.fraco, resto:s.replace(p.re, '') };
+  }
+  return null;
 }
-function nomeDoLancamento(desc){
+function nomeDoLancamento(desc, parcela){
   const limpo = String(desc == null ? '' : desc).slice(0, 200).replace(/\s+/g, ' ').trim();
-  return limpo.replace(RE_PARCELA, '').replace(RE_PRACA, '').trim().slice(0, 80);
+  const sem = parcela && parcela.resto != null ? parcela.resto : limpo;
+  return sem.replace(RE_PRACA, '').replace(/\s*[-–]\s*$/, '').trim().slice(0, 80);
 }
 function mesDaCompra(iso, fechamento){
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
   const d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
   return isFinite(d.getTime()) ? cicloDoBolso(fechamento, d).mes : '';
 }
-function colunasDaFatura(linhas){
-  const cab = (linhas[0] || []).map(chaveNome);
-  const achar = function(re){ return cab.findIndex((c) => { return re.test(c); }); };
-  return { data:achar(/^data/), desc:achar(/descricao|estabelecimento|lancamento|titulo|historico/), valor:achar(/valor|quantia|montante/),
-    cat:achar(/categoria|tipo/), final:achar(/final|cartao/) };
+function colunasDaFatura(cabecalho){
+  const cab = (cabecalho || []).map(chaveNome), tomados = Object.create(null);
+  const achar = function(re, evitar){
+    let k = -1;
+    cab.forEach((c, i) => { if (k < 0 && !tomados[i] && re.test(c) && !(evitar && evitar.test(c))) k = i; });
+    if (k >= 0) tomados[k] = true;
+    return k;
+  };
+  const data = achar(/^(data|date|dia)\b|data da compra|data do lancamento/);
+  const valorForte = achar(/^(valor|amount|quantia|montante|preco|debito)\b/, RE_SALDO);
+  const valor = valorForte >= 0 ? valorForte : achar(/valor|amount|quantia|montante/, RE_SALDO);
+  const desc = achar(/descricao|description|estabelecimento|lancamento|historico|titulo|title|detalhe|memo|nome/);
+  return { data, desc, valor, final:achar(/final|ultimos|cartao|card/), cat:achar(/categoria|category|tipo da|tipo de/) };
 }
-function ehFaturaCsv(linhas){
-  const c = colunasDaFatura(linhas);
-  return linhas.length > 1 && c.data >= 0 && c.desc >= 0 && c.valor >= 0;
+function perfilDaFatura(linhas){
+  const limite = Math.min(linhas.length, 20);
+  for (let i = 0; i < limite; i++) {
+    const cols = colunasDaFatura(linhas[i]);
+    if (cols.data < 0 || cols.desc < 0 || cols.valor < 0) continue;
+    const corpo = linhas.slice(i + 1);
+    if (!corpo.length) continue;
+    const amostra = function(k){ return k < 0 ? [] : corpo.map((l) => { return l[k]; }); };
+    return { cabecalho:i, colunas:linhas[i].map((c, k) => { return String(c || '').trim() || 'Coluna ' + (k + 1); }), cols,
+      fmtNum:formatoNumero(amostra(cols.valor)), fmtData:formatoData(amostra(cols.data)) };
+  }
+  return null;
 }
 function tipoDoLancamento(categoria, valor){
   const c = chaveNome(categoria);
   if (/pagamento/.test(c)) return 'pagamento';
   return (/estorno|credito|ajuste|devolucao/.test(c) || valor < 0) ? 'estorno' : 'compra';
 }
-function lancamentosDaFatura(linhas){
-  const c = colunasDaFatura(linhas), vistos = Object.create(null), saida = [];
-  linhas.slice(1).forEach((l) => {
+function lancamentosDaFatura(linhas, perfil){
+  const p0 = perfil || perfilDaFatura(linhas);
+  if (!p0) return [];
+  const c = p0.cols, vistos = Object.create(null), saida = [];
+  linhas.slice(p0.cabecalho + 1).forEach((l) => {
     if (saida.length >= FATURA_MAX) return;
-    const data = String(l[c.data] == null ? '' : l[c.data]).trim(), valor = valorFatura(l[c.valor]);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !valor) return;
+    const data = dataFatura(l[c.data], p0.fmtData), valor = valorFatura(l[c.valor], p0.fmtNum);
+    if (!data || !valor) return;
     const descricao = String(l[c.desc] == null ? '' : l[c.desc]).slice(0, 200).replace(/\s+/g, ' ').trim();
     const final = c.final >= 0 ? String(l[c.final] == null ? '' : l[c.final]).replace(/\D/g, '').slice(-4) : '';
     const categoria = c.cat >= 0 ? String(l[c.cat] == null ? '' : l[c.cat]).trim() : '';
     const p = parcelaDaDescricao(descricao), tipo = tipoDoLancamento(categoria, valor);
-    const item = { data, descricao, nome:nomeDoLancamento(descricao) || 'Lançamento sem descrição', valor:Math.abs(valor), final, categoria, tipo,
+    const item = { data, descricao, nome:nomeDoLancamento(descricao, p) || 'Lançamento sem descrição', valor:Math.abs(valor), final, categoria, tipo,
       atual:p ? p.atual : null, total:p ? p.total : null, parcelas:p ? p.total - p.atual + 1 : null, quantas:0, ref:'',
-      incerto:!p && /parcel/.test(chaveNome(categoria)) };
+      incerto:!p && /parcel/.test(chaveNome(categoria)), fraco:Boolean(p && p.fraco) };
     if (tipo === 'compra') {
       if (p) item.ref = refFatura(['p', data, final || '0', fatiaRef(item.nome), p.total].join(':'));
       else {
@@ -697,7 +785,8 @@ function conciliarFatura(lancs, itens){
     const mao = acharItemAMao(l, itens, usados);
     if (mao) { usados[mao.id] = true; return Object.assign({}, l, { situacao:'completa', item:mao, motivo:'casa com "' + mao.nome + '", que você digitou' }); }
     return Object.assign({}, l, { situacao:'novo', item:null,
-      motivo:l.incerto ? 'a fatura diz que é parcelado mas não diz qual parcela: entra como cobrança única, confira' : '' });
+      motivo:l.incerto ? 'a fatura diz que é parcelado mas não diz qual parcela: entra como cobrança única, confira'
+        : l.fraco ? 'li a parcela de um "' + l.atual + '/' + l.total + '" solto na descrição, confira' : '' });
   });
 }
 function aplicarFatura(escolhidos, itens){
@@ -2058,14 +2147,41 @@ function importarFatura(f, codificacao){
   rd.onload = function(){
     const texto = String(rd.result);
     if (!codificacao && texto.indexOf('\uFFFD') >= 0) { importarFatura(f, 'windows-1252'); return; }
-    const linhas = lerCsv(texto);
-    if (!ehFaturaCsv(linhas)) { toast('Não reconheci esse CSV como fatura: preciso das colunas de data, descrição e valor.'); return; }
-    const lancs = lancamentosDaFatura(linhas);
-    if (!lancs.length) { toast('Esse CSV não tem nenhum lançamento que eu consiga ler.'); return; }
-    faturaAberta = { arquivo:String(f.name || 'fatura.csv'), lancs, mes:mesDaFatura(lancs, S.cartao.fechamento), conciliada:[] };
+    const linhas = lerCsv(texto), perfil = perfilDaFatura(linhas);
+    if (!perfil) { toast('Não reconheci esse CSV como fatura: preciso de uma coluna de data, uma de descrição e uma de valor.'); return; }
+    faturaAberta = { arquivo:String(f.name || 'fatura.csv'), linhas, perfil, lancs:[], mes:'', conciliada:[] };
+    if (!relerFatura()) { toast('Esse CSV não tem nenhum lançamento que eu consiga ler.'); faturaAberta = null; return; }
     abrirFatura();
   };
   rd.readAsText(f, codificacao || 'utf-8');
+}
+function relerFatura(){
+  faturaAberta.lancs = lancamentosDaFatura(faturaAberta.linhas, faturaAberta.perfil);
+  faturaAberta.mes = mesDaFatura(faturaAberta.lancs, S.cartao.fechamento);
+  return faturaAberta.lancs.length > 0;
+}
+const FATURA_PAPEIS = [['data', '#dftColData', false], ['desc', '#dftColDesc', false], ['valor', '#dftColValor', false],
+  ['final', '#dftColFinal', true], ['cat', '#dftColCat', true]];
+function montarMapa(){
+  const p = faturaAberta.perfil;
+  FATURA_PAPEIS.forEach(([papel, sel, opcional]) => {
+    const el = $(sel);
+    el.innerHTML = (opcional ? '<option value="-1">não tem</option>' : '')
+      + p.colunas.map((nome, k) => { return '<option value="' + k + '">' + esc(nome) + '</option>'; }).join('');
+    el.value = String(p.cols[papel]);
+  });
+  $('#dftFmtNum').value = p.fmtNum;
+  $('#dftFmtData').value = p.fmtData;
+}
+function lerMapa(){
+  const p = faturaAberta.perfil;
+  FATURA_PAPEIS.forEach(([papel, sel]) => { p.cols[papel] = +$(sel).value; });
+  p.fmtNum = $('#dftFmtNum').value;
+  p.fmtData = $('#dftFmtData').value;
+}
+function resumoDoMapa(){
+  const p = faturaAberta.perfil, nome = function(k){ return k >= 0 && p.colunas[k] ? p.colunas[k] : '—'; };
+  return nome(p.cols.data) + ' · ' + nome(p.cols.desc) + ' · ' + nome(p.cols.valor);
 }
 function faturaLinhaHTML(l, k){
   const trava = l.situacao === 'repetido' || l.situacao === 'fora';
@@ -2076,6 +2192,7 @@ function faturaLinhaHTML(l, k){
     '<span class="n fat-valor">' + brl(l.valor) + '</span></label>';
 }
 function renderFatura(){
+  $('#dftMapaResumo').textContent = resumoDoMapa();
   const base = $('#dftJuntar').checked ? agruparAVista(faturaAberta.lancs, faturaAberta.mes) : faturaAberta.lancs;
   faturaAberta.conciliada = conciliarFatura(base, S.cartao.itens);
   const porSituacao = FATURA_ORDEM.map((s) => {
@@ -2098,11 +2215,9 @@ function atualizarFaturaOk(){
   $('#dftOk').textContent = m.length ? 'Lançar ' + m.length + (m.length === 1 ? ' item' : ' itens') + ' · ' + brl(total) : 'Lançar no cartão';
   $('#dftOk').disabled = !m.length && !$('#dftLimpar').checked;
 }
-function abrirFatura(){
-  const d = $('#dlgFatura'), finais = [];
+function renderFaturaResumo(){
+  const finais = [];
   faturaAberta.lancs.forEach((l) => { if (l.final && finais.indexOf(l.final) < 0) finais.push(l.final); });
-  $('#dftJuntar').checked = false;
-  renderFatura();
   $('#dftResumo').textContent = faturaAberta.arquivo + ' · ' + quantos(faturaAberta.lancs.length, 'lançamento', 'lançamentos')
     + (faturaAberta.lancs.length >= FATURA_MAX ? ' (só os primeiros que cabem)' : '')
     + (faturaAberta.mes ? ' · fatura de ' + rotuloMesLongo(faturaAberta.mes) : '')
@@ -2110,6 +2225,19 @@ function abrirFatura(){
   const outroMes = faturaAberta.mes && faturaAberta.mes !== S.mesRef;
   $('#dftAviso').hidden = !outroMes;
   if (outroMes) $('#dftAviso').textContent = 'Esta fatura parece ser de ' + rotuloMesLongo(faturaAberta.mes) + ', e o seu mês de referência é ' + rotuloMesLongo(S.mesRef) + '. Confira antes de lançar.';
+}
+function remapearFatura(){
+  lerMapa();
+  if (!relerFatura()) { $('#dftLista').innerHTML = vazioTostao('Com essas colunas eu não consigo ler nenhum lançamento. Tente outra combinação.', 'triste'); $('#dftMapaResumo').textContent = resumoDoMapa(); atualizarFaturaOk(); renderFaturaResumo(); return; }
+  renderFatura();
+  renderFaturaResumo();
+}
+function abrirFatura(){
+  const d = $('#dlgFatura');
+  $('#dftJuntar').checked = false;
+  montarMapa();
+  renderFatura();
+  renderFaturaResumo();
   if (typeof d.showModal !== 'function') { toast('Este navegador não abre a tela de conferência da fatura.'); return; }
   d.returnValue = ''; d.showModal();
   esperarResposta(d).then((v) => { if (v === 'ok') confirmarFatura(); });
@@ -2331,6 +2459,9 @@ $('#arquivoFatura').addEventListener('change', (e) => {
 $('#dftJuntar').addEventListener('change', renderFatura);
 $('#dftLista').addEventListener('change', atualizarFaturaOk);
 $('#dftLimpar').addEventListener('change', atualizarFaturaOk);
+FATURA_PAPEIS.map(([, sel]) => { return sel; }).concat(['#dftFmtNum', '#dftFmtData']).forEach((sel) => {
+  $(sel).addEventListener('change', remapearFatura);
+});
 
 function previewCompra(){
   const valor = lerDinheiro($('#fcValor').value), tot = lerInteiro($('#fcTotal').value), p = $('#fcPreview');
