@@ -556,7 +556,7 @@ function estadoDaPlanilha(abas){
     }),
     quitadas:aba('Quitadas').map((r) => { return { nome:txt(r[0]), mes:data(r[1], true), onde:txt(r[2]) }; }),
     score:{ valor:numero(cfg.score), em:data(cfg.scoreEm) },
-    negativadas:aba('Negativadas').map((r) => { return { id:txt(r[0]), nome:txt(r[1], 80), valor:numero(r[2]) || 0, em:data(r[3]) }; }),
+    negativadas:aba('Negativadas').map((r) => { return { id:txt(r[0]), nome:txt(r[1]), valor:numero(r[2]) || 0, em:data(r[3]) }; }),
     fgts:{ ativo:sim(cfg.fgtsAtivo), saldo:numero(cfg.fgtsSaldo) || 0, bruto:numero(cfg.fgtsBruto) || 0, aliquota:numero(cfg.fgtsDeposito), tr:numero(cfg.fgtsTR),
       decimo:!nao(cfg.fgts13), ferias:numero(cfg.fgtsFerias) }
   };

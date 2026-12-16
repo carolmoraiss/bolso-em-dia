@@ -164,7 +164,7 @@ function montarEstado_(ss, cfg) {
     }),
     score: { valor: num_(cfg.score), em: txt_(cfg.scoreEm, 'yyyy-MM-dd') },
     negativadas: ler('negativadas').map((r) => {
-      return { id: txt_(r[0]), nome: txt_(r[1], 80), valor: num_(r[2]) || 0, em: txt_(r[3], 'yyyy-MM-dd') };
+      return { id: txt_(r[0]), nome: txt_(r[1]), valor: num_(r[2]) || 0, em: txt_(r[3], 'yyyy-MM-dd') };
     }),
     quitadas: ler('quitadas').map((r) => {
       return { nome: txt_(r[0]), mes: txt_(r[1], 'yyyy-MM'), onde: txt_(r[2]) };
