@@ -57,6 +57,7 @@ no navegador ou sincronizado na sua planilha do Google.</p>
 | 🚗 **Gastos do ano** | IPVA, licenciamento e seguros, à vista ou parcelados. Os à vista são divididos pelos meses até o vencimento. A caixa **Descontar do saldo** tira do mês um gasto que você já separou por fora. |
 | 🐖 **Porquinhos que rendem** | Metas com ou sem prazo, com o quanto guardar por mês e um aviso quando o ritmo não chega a tempo. Cada porquinho mostra **onde o dinheiro está** (banco ou corretora), **em qual aplicação** (poupança, CDB, LCI/LCA, Tesouro Selic, Prefixado ou IPCA+, caixinha ou fundo) e **quanto rende** por mês e em 12 meses. |
 | 🏦 **Taxas do Banco Central** | O CDI e o IPCA usados no rendimento vêm da API pública do Banco Central, uma vez por mês, sem levar nenhum dado seu. Dá para digitar outro valor. |
+| 📉 **Score e negativados** | Um lugar para anotar o score que **você** consultou, com a data, e as dívidas que estão negativadas. O Tostão lembra de consultar de novo quando passam 3 meses. O que está negativado **não entra na conta do mês**: não é uma conta que vence todo mês, então fica à parte, só para você ver o tamanho e negociar. O Bolso **não consulta Serasa nem birô nenhum** — não existe API gratuita para isso, e dar a sua senha do Serasa a um app seria o oposto do que este projeto faz. |
 | 🍟 **Besteiras** | Um teto mensal para os gastos pequenos, com anotação rápida pelo botão **Anotar**. |
 | 🧱 **FGTS** | Depósito do mês, 13º, adicional de férias e rendimento de 3% ao ano mais a TR, com o saldo atualizado a cada mês fechado e uma estimativa para 3 anos. |
 | 📅 **Fechar o mês** | Avança para o mês seguinte: desconta as parcelas, registra o que foi quitado, enche os porquinhos e, se você quiser, soma o rendimento estimado. Os próximos 12 meses aparecem projetados. |
@@ -202,7 +203,8 @@ Antes de substituir qualquer coisa, a importação mostra o que existe em cada l
 | Besteiras | todas as anotações, cada uma com o seu mês |
 | Meses | uma linha por mês fechado: salário, contas, porquinhos, besteiras e quanto ficou livre |
 | Quitadas | o que terminou de ser pago e em que mês |
-| Config | nome, mês de referência, salário, margem, teto, fechamento da fatura, taxas de referência, FGTS e controle de versão |
+| Negativadas | dívidas negativadas: o que é, quanto está em aberto e desde quando |
+| Config | nome, mês de referência, salário, margem, teto, fechamento da fatura, taxas de referência, score consultado, FGTS e controle de versão |
 
 </details>
 
