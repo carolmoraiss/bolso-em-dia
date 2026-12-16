@@ -449,18 +449,39 @@ function xmlTexto(s){
     return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : '';
   });
 }
-function xmlAtributos(s){ const o = Object.create(null); String(s).replace(/([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = xmlTexto(v); return ''; }); return o; }
-function xmlTs(s){ return (String(s).replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').match(/<(?:\w+:)?t\b[^>]*>[\s\S]*?<\/(?:\w+:)?t>|<(?:\w+:)?t\b[^>]*\/>/g) || [])
-  .map((t) => { return xmlTexto(t.replace(/^<[^>]*>/, '').replace(/<\/[^>]*>$/, '').replace(/^<[^>]*\/>$/, '')); }).join(''); }
+function xmlAtributos(s){ const o = Object.create(null); String(s).replace(/(?:^|[\s/])([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = xmlTexto(v); return ''; }); return o; }
+function varrerXml(xml, nome, aoBloco){
+  const s = String(xml), abre = new RegExp('<(?:\\w+:)?' + nome + '(?=[\\s/>])', 'g'), fecha = new RegExp('</(?:\\w+:)?' + nome + '>', 'g');
+  for (let m = abre.exec(s); m; m = abre.exec(s)) {
+    const fimAbre = s.indexOf('>', abre.lastIndex);
+    if (fimAbre < 0) return;
+    const atr = s.slice(abre.lastIndex, fimAbre);
+    abre.lastIndex = fimAbre + 1;
+    if (atr.charAt(atr.length - 1) === '/') { aoBloco(atr.slice(0, -1), '', m.index, abre.lastIndex); continue; }
+    fecha.lastIndex = abre.lastIndex;
+    const f = fecha.exec(s);
+    if (!f) return;
+    aoBloco(atr, s.slice(abre.lastIndex, f.index), m.index, fecha.lastIndex);
+    abre.lastIndex = fecha.lastIndex;
+  }
+}
+function blocosXml(xml, nome){ const o = []; varrerXml(xml, nome, (atr, dentro) => { o.push([atr, dentro]); }); return o; }
+function semBlocos(xml, nome){
+  const s = String(xml), fora = [];
+  let corte = 0;
+  varrerXml(s, nome, (atr, dentro, ini, apos) => { fora.push(s.slice(corte, ini)); corte = apos; });
+  return fora.length ? fora.join('') + s.slice(corte) : s;
+}
+function xmlTs(s){ return blocosXml(semBlocos(s, 'rPh'), 't').map(([, dentro]) => { return xmlTexto(dentro); }).join(''); }
 function colunaXlsx(ref){ let c = 0; for (const ch of String(ref).replace(/\d/g, '').toUpperCase()) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; }
 function linhasXlsx(xml, compartilhadas){
   const linhas = [];
-  for (const [, atrLinha, corpo] of String(xml).matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+  for (const [atrLinha, corpo] of blocosXml(xml, 'row')) {
     const r = (+xmlAtributos(atrLinha).r || linhas.length + 1) - 1, linha = [];
     if (r > 20000) break;
     let prox = 0;
-    for (const [, atrCel, dentro] of String(corpo || '').matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
-      const a = xmlAtributos(atrCel), col = a.r ? colunaXlsx(a.r) : prox, v = (String(dentro || '').match(/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/) || [])[1];
+    for (const [atrCel, dentro] of blocosXml(corpo, 'c')) {
+      const a = xmlAtributos(atrCel), col = a.r ? colunaXlsx(a.r) : prox, v = (blocosXml(dentro, 'v')[0] || [])[1];
       prox = col + 1;
       if (col < 0 || col > 50) continue;
       let val = '';
@@ -479,10 +500,10 @@ async function abasDoXlsx(buf){
   const zip = await lerZip(buf), wb = await zip.texto('xl/workbook.xml');
   if (!wb) throw new Error('não é planilha');
   const rels = Object.create(null), compartilhadas = [];
-  for (const [, atr] of String(await zip.texto('xl/_rels/workbook.xml.rels') || '').matchAll(/<(?:\w+:)?Relationship\b([^>]*?)\/?>/g)) { const a = xmlAtributos(atr); rels[a.Id] = a.Target; }
-  for (const [, si] of String(await zip.texto('xl/sharedStrings.xml') || '').matchAll(/<(?:\w+:)?si\b[^>]*>([\s\S]*?)<\/(?:\w+:)?si>/g)) compartilhadas.push(xmlTs(si));
+  for (const [atr] of blocosXml(await zip.texto('xl/_rels/workbook.xml.rels') || '', 'Relationship')) { const a = xmlAtributos(atr); rels[a.Id] = a.Target; }
+  for (const [, si] of blocosXml(await zip.texto('xl/sharedStrings.xml') || '', 'si')) compartilhadas.push(xmlTs(si));
   const abas = Object.create(null);
-  for (const [, atr] of wb.matchAll(/<(?:\w+:)?sheet\b([^>]*?)\/?>/g)) {
+  for (const [atr] of blocosXml(wb, 'sheet')) {
     const a = xmlAtributos(atr), id = (String(atr).match(/\s\w+:id="([^"]*)"/) || [])[1], alvo = rels[id];
     if (!a.name || !alvo) continue;
     const caminho = alvo[0] === '/' ? alvo.slice(1) : 'xl/' + alvo.replace(/^\.\//, '');
