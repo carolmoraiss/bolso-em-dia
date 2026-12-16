@@ -1,6 +1,6 @@
 
 const FUSO = 'America/Fortaleza';
-const ABAS = { contas: 'Contas', cartao: 'Cartão', anuais: 'Anuais', porquinhos: 'Porquinhos', besteiras: 'Besteiras', meses: 'Meses', quitadas: 'Quitadas', config: 'Config' };
+const ABAS = { contas: 'Contas', cartao: 'Cartão', anuais: 'Anuais', porquinhos: 'Porquinhos', besteiras: 'Besteiras', meses: 'Meses', quitadas: 'Quitadas', negativadas: 'Negativadas', config: 'Config' };
 const CATEGORIAS = { casa: 'Casa e contas', transporte: 'Transporte', alimentacao: 'Alimentação', saude: 'Saúde', educacao: 'Educação', assinaturas: 'Assinaturas', cuidados: 'Cuidados pessoais', emprestimos: 'Empréstimos', outros: 'Outros' };
 const CAT_BESTEIRA = { delivery: 'Delivery', lanche: 'Lanche e café', online: 'Compras online', lazer: 'Lazer', outros: 'Outros' };
 const APLICACOES = { parado: 'Sem rendimento', poupanca: 'Poupança', caixinha: 'Conta remunerada ou caixinha', cdb: 'CDB pós-fixado', cdbPre: 'CDB prefixado', cdbIpca: 'CDB IPCA+',
@@ -16,7 +16,8 @@ const COLUNAS = {
     ['Onde está', TEXTO, 160], ['Aplicação', TEXTO, 200], ['Taxa (% do CDI, % ao ano ou IPCA + % ao ano)', TAXA, 300]],
   besteiras: [['ID', TEXTO, 90], ['Data', TEXTO, 100], ['Mês', TEXTO, 90], ['O que foi', TEXTO, 220], ['Tipo', TEXTO, 140], ['Valor', DINHEIRO, 100], ['Exemplo', TEXTO, 80]],
   meses: [['Mês', TEXTO, 90], ['Ano', INTEIRO, 70], ['Nome do mês', TEXTO, 110], ['Salário', DINHEIRO, 120], ['Contas, cartão e anuais', DINHEIRO, 180], ['Cartão', DINHEIRO, 110], ['Anuais', DINHEIRO, 110], ['Porquinhos', DINHEIRO, 120], ['Teto de besteira', DINHEIRO, 130], ['Besteira gasta', DINHEIRO, 120], ['Livre', DINHEIRO, 110]],
-  quitadas: [['Item', TEXTO, 220], ['Mês da última parcela', TEXTO, 170], ['Onde', TEXTO, 100]]
+  quitadas: [['Item', TEXTO, 220], ['Mês da última parcela', TEXTO, 170], ['Onde', TEXTO, 100]],
+  negativadas: [['ID', TEXTO, 90], ['Dívida negativada', TEXTO, 220], ['Valor em aberto', DINHEIRO, 140], ['Desde (AAAA-MM-DD)', TEXTO, 160]]
 };
 const CONFIG = [
   ['versao', 'Versão dos dados. Sobe sozinha a cada salvamento ou edição na planilha.', INTEIRO],
@@ -41,7 +42,9 @@ const CONFIG = [
   ['ipca', 'IPCA em 12 meses, em %, para estimar o rendimento dos porquinhos.', TAXA],
   ['cdiEm', 'Data do CDI no Banco Central (AAAA-MM-DD). Em branco: digitado à mão.', TEXTO],
   ['ipcaEm', 'Mês do IPCA no Banco Central (AAAA-MM-DD). Em branco: digitado à mão.', TEXTO],
-  ['taxasBuscadasEm', 'Última consulta das taxas ao Banco Central (AAAA-MM-DD).', TEXTO]
+  ['taxasBuscadasEm', 'Última consulta das taxas ao Banco Central (AAAA-MM-DD).', TEXTO],
+  ['score', 'Score de crédito que você consultou (0 a 1000). Digitado à mão: o Bolso não consulta birô nenhum.', INTEIRO],
+  ['scoreEm', 'Data em que você consultou o score (AAAA-MM-DD).', TEXTO]
 ];
 
 function doGet() {
@@ -84,7 +87,8 @@ function salvarDados(json, versaoBase) {
       fgtsAtivo: fg.ativo === true ? 'sim' : 'não', fgtsSaldo: numero_(fg.saldo), fgtsBruto: numero_(fg.bruto), fgtsDeposito: numero_(fg.aliquota),
       fgtsTR: numero_(fg.tr), fgts13: fg.decimo === false ? 'não' : 'sim', fgtsFerias: numero_(fg.ferias),
       diaFechamento: numero_((s.cartao || {}).fechamento), cdi: numero_((s.taxas || {}).cdi), ipca: numero_((s.taxas || {}).ipca),
-      cdiEm: dataTxt_((s.taxas || {}).cdiEm), ipcaEm: dataTxt_((s.taxas || {}).ipcaEm), taxasBuscadasEm: dataTxt_((s.taxas || {}).buscadoEm)
+      cdiEm: dataTxt_((s.taxas || {}).cdiEm), ipcaEm: dataTxt_((s.taxas || {}).ipcaEm), taxasBuscadasEm: dataTxt_((s.taxas || {}).buscadoEm),
+      score: numero_((s.score || {}).valor), scoreEm: dataTxt_((s.score || {}).em)
     });
     limparAbaPadrao_(ss);
     return { ok: true, versao: atual + 1, atualizadoEm: quando, planilhaUrl: ss.getUrl() };
@@ -152,6 +156,10 @@ function montarEstado_(ss, cfg) {
       return { mes: txt_(r[0], 'yyyy-MM'), salario: num_(r[3]) || 0, obrigatorio: num_(r[4]) || 0, cartao: num_(r[5]) || 0,
         anuais: num_(r[6]) || 0, porquinhos: num_(r[7]) || 0, teto: num_(r[8]) || 0, besteira: num_(r[9]) || 0, livre: num_(r[10]) || 0 };
     }),
+    score: { valor: num_(cfg.score), em: txt_(cfg.scoreEm, 'yyyy-MM-dd') },
+    negativadas: ler('negativadas').map((r) => {
+      return { id: txt_(r[0]), nome: txt_(r[1], 80), valor: num_(r[2]) || 0, em: txt_(r[3], 'yyyy-MM-dd') };
+    }),
     quitadas: ler('quitadas').map((r) => {
       return { nome: txt_(r[0]), mes: txt_(r[1], 'yyyy-MM'), onde: txt_(r[2]) };
     })
@@ -200,6 +208,7 @@ function escreverTudo_(ss, s) {
         numero_(h.anuais), numero_(h.porquinhos), numero_(h.teto), numero_(h.besteira), numero_(h.livre)];
     }));
   escreverAba_(ss, 'quitadas', lista(s.quitadas, 600).map((q) => { return [texto_(q.nome), mesTxt_(q.mes), q.onde === 'Cartão' ? 'Cartão' : 'Conta']; }));
+  escreverAba_(ss, 'negativadas', lista(s.negativadas, 100).map((d) => { return [id_(d.id), texto_(d.nome, 80), numero_(d.valor) || 0, dataTxt_(d.em)]; }));
 }
 
 function escreverAba_(ss, chave, linhas) {
