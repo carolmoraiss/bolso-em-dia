@@ -90,35 +90,39 @@
       <div id="primeirosPassos"></div>
       <div id="avisoAnuais"></div>
       <div class="grade grade-visao">
-        <article class="card">
-          <header class="card-head"><h2>Para onde vai o salário</h2><p class="hint" id="destinoSub"></p></header>
-          <div class="seg-bar" id="segBar"></div>
-          <ul class="legenda" id="segLegenda"></ul>
-        </article>
-        <details class="card dobra" data-dobra>
-          <summary class="card-head"><h2>Dívidas e parcelas</h2><span class="hint">Somando todas as parcelas que ainda faltam</span><span class="dobra-resumo" id="devoResumo"></span></summary>
-          <div class="num-lg" id="devoTotal"></div>
-          <ul class="lista-div" id="listaDividas"></ul>
-        </details>
-        <details class="card dobra" data-dobra>
-          <summary class="card-head"><h2>Score e negativados</h2><span class="hint">Anotado por você: o Bolso não consulta Serasa nem birô nenhum</span><span class="dobra-resumo" id="scoreResumo"></span></summary>
-          <div class="score-linha">
-            <label class="campo-rot"><span class="lbl">Score que você consultou</span><span class="cx boxed num"><input type="text" id="inScore" data-g="score" data-t="int" inputmode="numeric" maxlength="4" placeholder="0 a 1000"></span></label>
-            <label class="campo-rot"><span class="lbl">Quando consultou</span><span class="cx boxed"><input type="date" id="inScoreEm" data-g="scoreEm"></span></label>
-          </div>
-          <div class="score-medidor" id="scoreMedidor"></div>
-          <h3 class="score-sub">Dívidas negativadas</h3>
-          <p class="hint">O que está em atraso e negativado. <b>Não entra na conta do mês</b>, porque não é uma conta que vence todo mês: fica aqui para você ver o tamanho e negociar.</p>
-          <div class="tabela" id="listaNegativadas"></div>
-          <form class="form-compra" id="formNegativada" autocomplete="off">
-            <div class="form-grid form-negativada">
-              <label class="campo-rot"><span class="lbl">Qual dívida</span><span class="cx boxed"><input type="text" id="fnNome" placeholder="Ex.: cartão antigo, loja, financeira"></span></label>
-              <label class="campo-rot"><span class="lbl">Valor em aberto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fnValor" inputmode="decimal" placeholder="0,00"></span></label>
-              <label class="campo-rot"><span class="lbl">Desde</span><span class="cx boxed"><input type="date" id="fnEm"></span></label>
-              <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Anotar</button>
+        <div class="grade-col">
+          <article class="card">
+            <header class="card-head"><h2>Para onde vai o salário</h2><p class="hint" id="destinoSub"></p></header>
+            <div class="seg-bar" id="segBar"></div>
+            <ul class="legenda" id="segLegenda"></ul>
+          </article>
+          <details class="card dobra" data-dobra>
+            <summary class="card-head"><h2>Score e negativados</h2><span class="hint">Anotado por você: o Bolso não consulta Serasa nem birô nenhum</span><span class="dobra-resumo" id="scoreResumo"></span></summary>
+            <div class="score-linha">
+              <label class="campo-rot"><span class="lbl">Score que você consultou</span><span class="cx boxed num"><input type="text" id="inScore" data-g="score" data-t="int" inputmode="numeric" maxlength="4" placeholder="0 a 1000"></span></label>
+              <label class="campo-rot"><span class="lbl">Quando consultou</span><span class="cx boxed"><input type="date" id="inScoreEm" data-g="scoreEm"></span></label>
             </div>
-          </form>
-        </details>
+            <div class="score-medidor" id="scoreMedidor"></div>
+            <h3 class="score-sub">Dívidas negativadas</h3>
+            <p class="hint">O que está em atraso e negativado. <b>Não entra na conta do mês</b>, porque não é uma conta que vence todo mês: fica aqui para você ver o tamanho e negociar.</p>
+            <div class="tabela" id="listaNegativadas"></div>
+            <form class="form-compra" id="formNegativada" autocomplete="off">
+              <div class="form-grid form-negativada">
+                <label class="campo-rot"><span class="lbl">Qual dívida</span><span class="cx boxed"><input type="text" id="fnNome" placeholder="Ex.: cartão antigo, loja, financeira"></span></label>
+                <label class="campo-rot"><span class="lbl">Valor em aberto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fnValor" inputmode="decimal" placeholder="0,00"></span></label>
+                <label class="campo-rot"><span class="lbl">Desde</span><span class="cx boxed"><input type="date" id="fnEm"></span></label>
+                <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Anotar</button>
+              </div>
+            </form>
+          </details>
+        </div>
+        <div class="grade-col">
+          <details class="card dobra" data-dobra>
+            <summary class="card-head"><h2>Dívidas e parcelas</h2><span class="hint">Somando todas as parcelas que ainda faltam</span><span class="dobra-resumo" id="devoResumo"></span></summary>
+            <div class="num-lg" id="devoTotal"></div>
+            <ul class="lista-div" id="listaDividas"></ul>
+          </details>
+        </div>
       </div>
       <details class="card dobra" data-dobra>
         <summary class="card-head"><h2>Próximos 12 meses</h2><span class="hint">Quanto fica livre em cada mês, já contando parcelas que acabam e porquinhos que enchem.</span><span class="dobra-resumo" id="projResumo"></span></summary>
