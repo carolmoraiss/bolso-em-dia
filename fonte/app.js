@@ -2448,6 +2448,14 @@ function orfaLinhaHTML(i, k){
     '<span class="fat-corpo"><b>' + esc(i.nome) + '</b><small>veio de uma importação</small></span>' +
     '<span class="n fat-valor">' + brl(i.valor) + '</span></label>';
 }
+function orfasMarcadas(){
+  return $$('#dimOrfasLista input[data-orfa]:checked').map((c) => { return orfasAbertas[+c.dataset.orfa]; }).filter(Boolean);
+}
+function atualizarOrfasBotao(){
+  const m = orfasMarcadas(), btn = $('#dimOrfasTirar');
+  btn.textContent = m.length ? 'Tirar do cartão ' + quantos(m.length, 'compra', 'compras') + ' · ' + brl(soma(m.map((i) => { return i.valor; }))) : 'Marque o que quer tirar';
+  btn.disabled = !m.length;
+}
 function renderImportacoes(){
   orfasAbertas = importadosSemHistorico(S);
   $('#dimOrfas').hidden = !orfasAbertas.length;
@@ -2456,6 +2464,7 @@ function renderImportacoes(){
       + ' de uma importação antiga, de antes de eu guardar o histórico, somando ' + brl(soma(orfasAbertas.map((i) => { return i.valor; })))
       + '. Já deixei todas marcadas: o que ficar marcado sai do cartão quando você tocar no botão. Desmarque o que você quiser manter.';
     $('#dimOrfasLista').innerHTML = orfasAbertas.map(orfaLinhaHTML).join('');
+    atualizarOrfasBotao();
   }
   $('#dimLista').innerHTML = S.importacoes.length ? S.importacoes.map(importLinhaHTML).join('')
     : orfasAbertas.length ? '' : vazioTostao('Nenhuma importação registrada ainda.', 'feliz');
@@ -2674,15 +2683,18 @@ $('#dimLista').addEventListener('click', (e) => {
   const im = S.importacoes.filter((x) => { return x.id === b.dataset.desfazer; })[0];
   if (!im) return;
   const rotulo = im.mes ? 'de ' + rotuloMesLongo(im.mes) : 'de ' + dataCurta(im.em);
+  $('#dlgImport').close();
   comDesfazer('Importação ' + rotulo + ' desfeita: o cartão voltou ao que era antes dela.', () => { desfazerImportacao(S, im.id); });
   renderImportacoes();
 });
+$('#dimOrfasLista').addEventListener('change', atualizarOrfasBotao);
 $('#dimOrfasTirar').addEventListener('click', () => {
-  const marcadas = $$('#dimOrfasLista input[data-orfa]:checked').map((c) => { return orfasAbertas[+c.dataset.orfa]; }).filter(Boolean);
+  const marcadas = orfasMarcadas();
   if (!marcadas.length) { toast('Nada marcado: o cartão continuou como estava.'); return; }
   const fora = Object.create(null);
   marcadas.forEach((i) => { fora[i.id] = true; });
-  comDesfazer(quantos(marcadas.length, 'compra tirada', 'compras tiradas') + ' do cartão.', () => {
+  $('#dlgImport').close();
+  comDesfazer(quantos(marcadas.length, 'compra tirada', 'compras tiradas') + ' do cartão, somando ' + brl(soma(marcadas.map((i) => { return i.valor; }))) + '.', () => {
     S.cartao.itens = S.cartao.itens.filter((i) => { return !fora[i.id]; });
   });
   renderImportacoes();
