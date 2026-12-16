@@ -144,6 +144,7 @@
         <div class="card">
           <div class="ct-barra">
             <button type="button" class="btn btn-sm" data-acao="fatura"><span data-icon="subir"></span>Importar fatura (CSV)</button>
+            <button type="button" class="btn btn-sm" data-acao="importacoes" id="btnImportacoes" hidden>Importações</button>
             <p class="hint">Baixe o CSV da fatura no app do banco e traga aqui. Importar o mesmo mês duas vezes não duplica nada: eu reconheço pela data, pelo valor e pela parcela o que já entrou, e só completo o que faltava.</p>
           </div>
           <input type="file" id="arquivoFatura" accept="text/csv,.csv" hidden>
@@ -410,9 +411,27 @@
     <label class="check"><input type="checkbox" id="dftJuntar"><span>Juntar as compras à vista num item só por cartão</span></label>
     <div class="fat-lista" id="dftLista"></div>
     <label class="check" id="dftLimparRot" hidden><input type="checkbox" id="dftLimpar"><span id="dftLimparTxt"></span></label>
+    <label class="check" id="dftOutroMesRot" hidden><input type="checkbox" id="dftOutroMes"><span id="dftOutroMesTxt"></span></label>
     <div class="dlg-acoes">
       <button class="btn" value="cancel" type="submit">Cancelar</button>
       <button class="btn btn-primary" value="ok" type="submit" id="dftOk">Lançar no cartão</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgImport" class="dlg-larga" aria-labelledby="dimTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dimTit">Importações</h2>
+    <p class="hint">Tudo o que já entrou por CSV fica aqui. Desfazer devolve o cartão exatamente ao que era antes daquela importação, mesmo semanas depois — o que você digitou à mão no meio do caminho não se perde.</p>
+    <div id="dimOrfas" hidden>
+      <h3 class="fat-grupo">Importação antiga, sem registro</h3>
+      <p class="hint" id="dimOrfasTxt"></p>
+      <div class="fat-lista" id="dimOrfasLista"></div>
+      <button type="button" class="btn btn-sm" id="dimOrfasTirar">Tirar do cartão as marcadas</button>
+    </div>
+    <div class="imp-lista" id="dimLista"></div>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancel" type="submit">Fechar</button>
     </div>
   </form>
 </dialog>
