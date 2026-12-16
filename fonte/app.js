@@ -544,6 +544,7 @@ function ehPlanilhaDoBolso(abas){ return Boolean(abas.Config && abas.Contas && (
 
 const CSV_LIMITE = 2 * 1024 * 1024;
 const FATURA_MAX = 500;
+const FATURA_LISTA_LONGA = 60;
 const REF_MAX = 160;
 const IMPORT_MAX = 30;
 const IMPORT_TOCADOS_MAX = 600;
@@ -1020,6 +1021,7 @@ function renderDica(){
 }
 
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
+const digitando = () => Boolean(document.activeElement && document.activeElement.matches && document.activeElement.matches('input, select, textarea'));
 const SUAVE = 'cubic-bezier(.2, .8, .2, 1)';
 const valoresTela = new WeakMap(), quadrosTela = new WeakMap(), finaisTela = new WeakMap(), remocoes = new WeakMap(), medidas = new Map();
 const token = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
@@ -1052,7 +1054,7 @@ const mov = {
     const antes = primeiro ? (contarDoZero ? 0 : valor) : valoresTela.get(el);
     valoresTela.set(el, valor);
     cancelAnimationFrame(quadrosTela.get(el)); clearTimeout(finaisTela.get(el));
-    if (semMovimento.matches || antes === valor) { desenhar(el, valor); return; }
+    if (semMovimento.matches || antes === valor || (!primeiro && digitando())) { desenhar(el, valor); return; }
     const inicio = performance.now(), duracao = contarDoZero ? 1100 : 520;
     const passo = () => {
       const t = Math.min(1, (performance.now() - inicio) / duracao), suave = 1 - (1 - t) ** 3;
@@ -2329,6 +2331,7 @@ function renderFatura(){
   $('#dftLista').innerHTML = porSituacao.map((g) => {
     return '<h3 class="fat-grupo">' + FATURA_SITUACAO[g.s] + ' <small>(' + g.linhas.length + ')</small></h3>' + g.linhas.map((x) => { return faturaLinhaHTML(x.l, x.k); }).join('');
   }).join('');
+  $('#dftLista').classList.toggle('lista-longa', faturaAberta.conciliada.length > FATURA_LISTA_LONGA);
   const sobrando = sobraramDaFatura(faturaAberta.conciliada, S.cartao.itens);
   $('#dftLimparRot').hidden = !sobrando.length;
   $('#dftLimpar').checked = false;
