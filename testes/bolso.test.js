@@ -74,7 +74,7 @@ function carregarPagina() {
   const ctx = vm.createContext({ console, Intl, URL, crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, Blob, DecompressionStream });
   vm.runInContext(`var window = this, localStorage; (function(){ ${logica}${cripto}
     this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, lerTaxaBcb, urlBcb, linkPlanilha, lerZip, abasDoXlsx, estadoDaPlanilha, ehPlanilhaDoBolso, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc,
-      lerCsv, separadorCsv, valorFatura, parcelaDaDescricao, nomeDoLancamento, ehFaturaCsv, lancamentosDaFatura, mesDaFatura, agruparAVista, conciliarFatura, aplicarFatura, sobraramDaFatura, refFatura }; }).call(this);`, ctx);
+      lerCsv, separadorCsv, valorFatura, parcelaDaDescricao, nomeDoLancamento, perfilDaFatura, formatoNumero, formatoData, dataFatura, lancamentosDaFatura, mesDaFatura, agruparAVista, conciliarFatura, aplicarFatura, sobraramDaFatura, refFatura }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
@@ -533,8 +533,11 @@ function porNome(lancs, nome) {
 test('fatura: lê o CSV do cartão, limpa a praça e separa as parcelas', () => {
   const linhas = pg.lerCsv(CSV_FATURA);
   assert.equal(pg.separadorCsv(CSV_FATURA), ';');
-  assert.equal(pg.ehFaturaCsv(linhas), true);
-  assert.equal(pg.ehFaturaCsv([['Nome', 'Sobrenome'], ['a', 'b']]), false);
+  const perfil = pg.perfilDaFatura(linhas);
+  assert.ok(perfil);
+  assert.deepEqual([perfil.cabecalho, perfil.fmtNum, perfil.fmtData], [0, 'br', 'iso']);
+  assert.deepEqual([perfil.cols.data, perfil.cols.desc, perfil.cols.valor, perfil.cols.cat, perfil.cols.final], [0, 1, 2, 3, 4]);
+  assert.equal(pg.perfilDaFatura([['Nome', 'Sobrenome'], ['a', 'b']]), null);
   const lancs = pg.lancamentosDaFatura(linhas);
   assert.equal(lancs.length, 7);
 
@@ -681,4 +684,119 @@ test('fatura: descrição gigante não trava a leitura nem passa do limite de li
   const muitas = [];
   for (let i = 0; i < 700; i++) muitas.push('2026-12-01;Compra ' + i + ';"1,00";Compras a vista;1042');
   assert.equal(faturaCsv(muitas).length, 500);
+});
+
+const CSV_NUBANK = [
+  'date,title,amount',
+  '2026-12-13,Pizzaria do Ceu,72.86',
+  '2026-12-05,Sympla - Parcela 5/12,25.53',
+  '2026-12-04,Pagamento recebido,-2581.59',
+  '2026-11-28,Mercado Livre (2/3),117.63',
+  ''
+].join('\n');
+
+const CSV_INTER = [
+  'Extrato Conta Corrente',
+  'Periodo: 01/12/2026 a 16/12/2026',
+  '',
+  'Data Lancamento;Historico;Valor;Saldo',
+  '13/12/2026;SUPERMERCADO SAO LUIZ;-150,40;2.849,60',
+  '10/12/2026;PIX RECEBIDO JOAO;1.000,00;3.000,00',
+  '05/12/2026;FARMACIA PAGUE MENOS PARCELA 2 DE 4;-45,90;2.000,00',
+  ''
+].join('\n');
+
+test('leitor: reconhece o CSV no padrão do Nubank, com ponto decimal e parcela por extenso', () => {
+  const linhas = pg.lerCsv(CSV_NUBANK);
+  assert.equal(pg.separadorCsv(CSV_NUBANK), ',');
+  const perfil = pg.perfilDaFatura(linhas);
+  assert.ok(perfil);
+  assert.deepEqual([perfil.cabecalho, perfil.fmtNum, perfil.fmtData], [0, 'en', 'iso']);
+  assert.deepEqual([perfil.cols.data, perfil.cols.desc, perfil.cols.valor], [0, 1, 2]);
+  assert.equal(perfil.cols.final, -1);
+
+  const lancs = pg.lancamentosDaFatura(linhas, perfil);
+  assert.equal(lancs.length, 4);
+  assert.equal(porNome(lancs, 'Pizzaria do Ceu').valor, 72.86);
+
+  const sympla = porNome(lancs, 'Sympla');
+  assert.deepEqual([sympla.atual, sympla.total, sympla.parcelas, sympla.fraco], [5, 12, 8, false]);
+  const ml = porNome(lancs, 'Mercado Livre');
+  assert.deepEqual([ml.atual, ml.total, ml.parcelas, ml.fraco], [2, 3, 2, false]);
+
+  const pago = porNome(lancs, 'Pagamento recebido');
+  assert.deepEqual([pago.tipo, pago.valor], ['estorno', 2581.59]);
+  assert.equal(pg.conciliarFatura(lancs, []).filter((l) => l.nome === 'Pagamento recebido')[0].situacao, 'fora');
+});
+
+test('leitor: acha o cabeçalho depois do preâmbulo e não confunde Saldo com Valor', () => {
+  const linhas = pg.lerCsv(CSV_INTER);
+  assert.equal(pg.separadorCsv(CSV_INTER), ';');
+  const perfil = pg.perfilDaFatura(linhas);
+  assert.ok(perfil);
+  assert.equal(perfil.cabecalho, 2, 'pula o preâmbulo; lerCsv já descartou a linha em branco');
+  assert.deepEqual([perfil.fmtNum, perfil.fmtData], ['br', 'dmy']);
+  assert.equal(perfil.colunas[perfil.cols.valor], 'Valor', 'pega Valor, não Saldo');
+  assert.equal(perfil.cols.desc, 1);
+
+  const lancs = pg.lancamentosDaFatura(linhas, perfil);
+  assert.equal(lancs.length, 3);
+  const mercado = porNome(lancs, 'SUPERMERCADO SAO LUIZ');
+  assert.deepEqual([mercado.data, mercado.valor, mercado.tipo], ['2026-12-13', 150.4, 'estorno']);
+  assert.equal(porNome(lancs, 'PIX RECEBIDO JOAO').valor, 1000);
+  const farmacia = porNome(lancs, 'FARMACIA PAGUE MENOS');
+  assert.deepEqual([farmacia.atual, farmacia.total], [2, 4]);
+});
+
+test('leitor: descobre o formato dos números e das datas pela coluna inteira', () => {
+  assert.equal(pg.formatoNumero(['1.234,56', '72,86']), 'br');
+  assert.equal(pg.formatoNumero(['1,234.56', '72.86']), 'en');
+  assert.equal(pg.formatoNumero(['1.234', '5.678']), 'br');
+  assert.equal(pg.formatoNumero([]), 'br');
+
+  assert.equal(pg.formatoData(['2026-12-13', '2026-11-02']), 'iso');
+  assert.equal(pg.formatoData(['13/12/2026', '02/11/2026']), 'dmy');
+  assert.equal(pg.formatoData(['12/13/2026', '11/02/2026']), 'mdy');
+
+  assert.equal(pg.dataFatura('13/12/2026', 'dmy'), '2026-12-13');
+  assert.equal(pg.dataFatura('12/13/2026', 'mdy'), '2026-12-13');
+  assert.equal(pg.dataFatura('13/12/26', 'dmy'), '2026-12-13');
+  assert.equal(pg.dataFatura('2026-12-13', 'iso'), '2026-12-13');
+  assert.equal(pg.dataFatura('31/02/2026', 'dmy'), '', 'recusa 31 de fevereiro');
+  assert.equal(pg.dataFatura('13/13/2026', 'dmy'), '');
+  assert.equal(pg.dataFatura('nada', 'dmy'), '');
+
+  assert.equal(pg.valorFatura('1.234,56', 'br'), 1234.56);
+  assert.equal(pg.valorFatura('1,234.56', 'en'), 1234.56);
+  assert.equal(pg.valorFatura('1.234', 'br'), 1234, 'em pt-BR o ponto é milhar');
+  assert.equal(pg.valorFatura('1.23', 'en'), 1.23, 'em en-US o ponto é decimal');
+});
+
+test('leitor: parcela solta na descrição é lida, mas marcada como palpite', () => {
+  const certa = pg.parcelaDaDescricao('LojaPARC02/05');
+  assert.deepEqual([certa.atual, certa.total, certa.fraco], [2, 5, false]);
+  assert.equal(pg.parcelaDaDescricao('Loja - Parcela 2/5').fraco, false);
+  assert.equal(pg.parcelaDaDescricao('Loja (2/5)').fraco, false);
+  assert.equal(pg.parcelaDaDescricao('Loja 2/5').fraco, true);
+  assert.equal(pg.parcelaDaDescricao('Loja 12/05'), null, 'parcela 12 de 5 não existe');
+  assert.equal(pg.parcelaDaDescricao('Loja 1/1'), null, 'uma de uma não é parcelamento');
+
+  assert.equal(pg.nomeDoLancamento('Loja - Parcela 2/5', pg.parcelaDaDescricao('Loja - Parcela 2/5')), 'Loja');
+  assert.equal(pg.nomeDoLancamento('Loja (2/5)', pg.parcelaDaDescricao('Loja (2/5)')), 'Loja');
+
+  const conc = pg.conciliarFatura(faturaCsv(['2026-12-01;Mercadinho 2/5;"10,00";Compras a vista;1042']), []);
+  assert.equal(conc[0].situacao, 'novo');
+  assert.match(conc[0].motivo, /palpite|solto/);
+});
+
+test('leitor: separador é escolhido pela consistência das linhas, não pela primeira', () => {
+  const comVirgulaNoTexto = ['Data;Descricao;Valor', '2026-12-01;Loja, filial centro;"10,00"', '2026-12-02;Outra, loja;"20,00"', ''].join('\n');
+  assert.equal(pg.separadorCsv(comVirgulaNoTexto), ';');
+  const lancs = pg.lancamentosDaFatura(pg.lerCsv(comVirgulaNoTexto));
+  assert.equal(lancs.length, 2);
+  assert.equal(lancs[0].nome, 'Loja, filial centro');
+
+  const tab = ['Data\tDescricao\tValor', '2026-12-01\tLoja\t10,00', ''].join('\n');
+  assert.equal(pg.separadorCsv(tab), '\t');
+  assert.equal(pg.lancamentosDaFatura(pg.lerCsv(tab)).length, 1);
 });
