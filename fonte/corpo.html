@@ -224,27 +224,29 @@
           <summary><h3>Quanto dá pra tirar sem pesar no bolso</h3><span class="dobra-resumo" id="capResumo"></span></summary>
           <dl class="conta-dl" id="capacidade"></dl>
         </details>
-        <details class="card dobra" data-dobra>
-          <summary><h3>E se eu quiser juntar…</h3><span class="dobra-resumo">simulador</span></summary>
-          <form class="sim" id="formSim" autocomplete="off">
-          <div class="form-grid">
-            <label class="campo-rot"><span class="lbl">Para quê</span><span class="cx boxed"><input type="text" id="simNome" value="Viagem de férias"></span></label>
-            <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="simValor" inputmode="decimal" value="5.000,00"></span></label>
-            <label class="campo-rot"><span class="lbl">Em quantas vezes (meses)</span><span class="cx boxed num"><input type="text" id="simMeses" inputmode="numeric" value="10"><span class="suf">meses</span></span></label>
-          </div>
-          <output class="sim-res" id="simRes"></output>
-          <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Criar este porquinho</button>
-          </form>
-        </details>
-        <details class="card dobra" data-dobra>
-          <summary><h3>Taxas de referência</h3><span class="dobra-resumo" id="taxasResumo"></span></summary>
-          <div class="form-grid">
-            <label class="campo-rot"><span class="lbl">CDI ao ano</span><span class="cx boxed num"><input type="text" id="inCdi" data-g="cdi" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
-            <label class="campo-rot"><span class="lbl">IPCA em 12 meses</span><span class="cx boxed num"><input type="text" id="inIpca" data-g="ipca" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
-          </div>
-          <p class="hint">Servem para estimar quanto cada porquinho rende. A página busca as duas no Banco Central uma vez por mês, e você pode digitar outro valor.</p>
-          <div class="taxas-fonte"><p class="hint" id="taxasFonte" role="status"></p><button type="button" class="btn btn-sm" id="btnTaxas">Atualizar agora</button></div>
-        </details>
+        <div class="grade-col">
+          <details class="card dobra" data-dobra>
+            <summary><h3>E se eu quiser juntar…</h3><span class="dobra-resumo">simulador</span></summary>
+            <form class="sim" id="formSim" autocomplete="off">
+            <div class="form-grid">
+              <label class="campo-rot"><span class="lbl">Para quê</span><span class="cx boxed"><input type="text" id="simNome" value="Viagem de férias"></span></label>
+              <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="simValor" inputmode="decimal" value="5.000,00"></span></label>
+              <label class="campo-rot"><span class="lbl">Em quantas vezes (meses)</span><span class="cx boxed num"><input type="text" id="simMeses" inputmode="numeric" value="10"><span class="suf">meses</span></span></label>
+            </div>
+            <output class="sim-res" id="simRes"></output>
+            <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Criar este porquinho</button>
+            </form>
+          </details>
+          <details class="card dobra" data-dobra>
+            <summary><h3>Taxas de referência</h3><span class="dobra-resumo" id="taxasResumo"></span></summary>
+            <div class="form-grid">
+              <label class="campo-rot"><span class="lbl">CDI ao ano</span><span class="cx boxed num"><input type="text" id="inCdi" data-g="cdi" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
+              <label class="campo-rot"><span class="lbl">IPCA em 12 meses</span><span class="cx boxed num"><input type="text" id="inIpca" data-g="ipca" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
+            </div>
+            <p class="hint">Servem para estimar quanto cada porquinho rende. A página busca as duas no Banco Central uma vez por mês, e você pode digitar outro valor.</p>
+            <div class="taxas-fonte"><p class="hint" id="taxasFonte" role="status"></p><button type="button" class="btn btn-sm" id="btnTaxas">Atualizar agora</button></div>
+          </details>
+        </div>
       </div>
       <div class="porqs" id="listaPorq"></div>
       <div><button type="button" class="btn" data-add="porquinhos"><span data-icon="mais"></span>Novo porquinho em branco</button></div>
@@ -447,7 +449,7 @@
     <h2 id="dimTit">Importações</h2>
     <p class="hint">Tudo o que já entrou por CSV fica aqui. Desfazer devolve o cartão exatamente ao que era antes daquela importação, mesmo semanas depois — o que você digitou à mão no meio do caminho não se perde.</p>
     <div id="dimOrfas" hidden>
-      <h3 class="fat-grupo">Importação antiga, sem registro</h3>
+      <h3 class="fat-grupo">Compras de uma importação antiga</h3>
       <p class="hint" id="dimOrfasTxt"></p>
       <div class="fat-lista" id="dimOrfasLista"></div>
       <button type="button" class="btn btn-sm" id="dimOrfasTirar">Tirar do cartão as marcadas</button>

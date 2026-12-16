@@ -557,7 +557,7 @@ const RES_PARCELA = [
 const RE_PRACA = /\s*\.[A-Za-zÀ-ɏ\s]{2,}\s+BRA\s*$/;
 const RE_SALDO = /saldo|balance|limite|anterior/;
 const FATURA_FORA = { pagamento:'pagamento da fatura, não é gasto novo', estorno:'estorno ou crédito, não é compra' };
-const FATURA_SITUACAO = { novo:'Compras novas', completa:'Completam o que você digitou', atualiza:'Já importadas, com dado novo',
+const FATURA_SITUACAO = { novo:'Compras novas', completa:'Completam o que você digitou', atualiza:'Já importadas, mas a fatura mudou',
   duplicado:'Você já paga isso em outra seção', repetido:'Já estão iguais no cartão', fora:'Não entram na fatura' };
 const FATURA_ORDEM = ['novo', 'completa', 'atualiza', 'duplicado', 'repetido', 'fora'];
 const FATURA_MARCA = { novo:1, completa:1, atualiza:1 };
@@ -1270,7 +1270,7 @@ function eventosHTML(){
   return ev.map((e) => { return '<li><span class="ev-dot" style="background:' + e[1] + '"></span><span class="ev-mes">' + rotuloMes(e[0]) + '</span><span>' + e[2] + '</span></li>'; }).join('');
 }
 function tabelaProjecaoHTML(){
-  return '<thead><tr><th>Mês</th><th class="n">Contas</th><th class="n">Cartão</th><th class="n">Anuais</th><th class="n">Porquinhos</th><th class="n">Besteira</th><th class="n">Livre</th></tr></thead><tbody>' +
+  return '<thead><tr><th scope="col">Mês</th><th scope="col" class="n">Contas</th><th scope="col" class="n">Cartão</th><th scope="col" class="n">Anuais</th><th scope="col" class="n">Porquinhos</th><th scope="col" class="n">Besteira</th><th scope="col" class="n">Livre</th></tr></thead><tbody>' +
     PROJ.map((p) => { const r = p.r; return '<tr><td>' + rotuloMes(p.mes) + '</td><td class="n">' + brl(r.contas) + '</td><td class="n">' + brl(r.cartao) + '</td><td class="n">' + brl(r.anuais) +
       '</td><td class="n">' + brl(r.porquinhos) + '</td><td class="n">' + brl(r.besteira) + '</td><td class="n"><b>' + brl(r.livre) + '</b></td></tr>'; }).join('') + '</tbody>';
 }
@@ -1406,10 +1406,10 @@ function renderPerfil(){
 let verTodasDividas = false;
 function linhaNegativadaHTML(d){
   return '<div class="linha l-negativada" data-lista="negativadas" data-id="' + d.id + '">' +
-    '<span class="cx"><input type="text" data-f="nome" value="' + esc(d.nome) + '" placeholder="Qual dívida" aria-label="Qual dívida"></span>' +
-    '<span class="cx num"><span>R$</span><input type="text" data-f="valor" data-t="money" inputmode="decimal" value="' + esc(numCampo(d.valor)) + '" aria-label="Valor em aberto"></span>' +
-    '<span class="cx"><input type="date" data-f="em" value="' + esc(d.em) + '" aria-label="Desde quando"></span>' +
-    '<button type="button" class="btn-icone" data-del aria-label="Apagar ' + esc(d.nome || 'dívida') + '">' + ICON.lixo + '</button></div>';
+    '<div class="cel c-nome"><span class="cx"><input type="text" data-f="nome" value="' + esc(d.nome) + '" placeholder="Qual dívida" aria-label="Qual dívida"></span></div>' +
+    '<div class="cel" data-label="Valor em aberto"><span class="cx num"><span>R$</span><input type="text" data-f="valor" data-t="money" inputmode="decimal" value="' + esc(numCampo(d.valor)) + '" placeholder="0,00" aria-label="Valor em aberto"></span></div>' +
+    '<div class="cel" data-label="Desde"><span class="cx"><input type="date" data-f="em" value="' + esc(d.em) + '" aria-label="Desde quando"></span></div>' +
+    botaoApagar(d.nome || 'dívida') + '</div>';
 }
 function renderScore(rebuild){
   const sc = S.score, total = totalNegativadas(S), dias = sc.em ? diasDesde(sc.em) : Infinity;
@@ -1757,7 +1757,7 @@ function renderBesteiras(rebuild){
 
 function tabela(cab, linhas, rodape){
   const td = function(v, i){ return '<td' + (cab[i].n ? ' class="n"' : '') + '>' + v + '</td>'; };
-  return '<div class="tbl-scroll"><table class="rel"><thead><tr>' + cab.map((c) => { return '<th' + (c.n ? ' class="n"' : '') + '>' + c.t + '</th>'; }).join('') + '</tr></thead><tbody>' +
+  return '<div class="tbl-scroll"><table class="rel"><thead><tr>' + cab.map((c) => { return '<th scope="col"' + (c.n ? ' class="n"' : '') + '>' + c.t + '</th>'; }).join('') + '</tr></thead><tbody>' +
     linhas.map((l) => { return '<tr>' + l.map(td).join('') + '</tr>'; }).join('') + '</tbody>' +
     (rodape ? '<tfoot><tr>' + rodape.map(td).join('') + '</tr></tfoot>' : '') + '</table></div>';
 }
@@ -2421,8 +2421,8 @@ function renderImportacoes(){
   $('#dimOrfas').hidden = !orfasAbertas.length;
   if (orfasAbertas.length) {
     $('#dimOrfasTxt').textContent = 'Encontrei ' + quantos(orfasAbertas.length, 'compra que veio', 'compras que vieram')
-      + ' de importação feita antes deste histórico existir, somando ' + brl(soma(orfasAbertas.map((i) => { return i.valor; })))
-      + '. Desmarque o que você quiser manter no cartão.';
+      + ' de uma importação antiga, de antes de eu guardar o histórico, somando ' + brl(soma(orfasAbertas.map((i) => { return i.valor; })))
+      + '. Já deixei todas marcadas: o que ficar marcado sai do cartão quando você tocar no botão. Desmarque o que você quiser manter.';
     $('#dimOrfasLista').innerHTML = orfasAbertas.map(orfaLinhaHTML).join('');
   }
   $('#dimLista').innerHTML = S.importacoes.length ? S.importacoes.map(importLinhaHTML).join('')
@@ -2937,7 +2937,7 @@ $('#relSecoes').innerHTML = SECOES.map((s) => { return '<label class="chip"><inp
 $('#sugAssin').innerHTML = '<span class="hint">Sugestões:</span>' + SUG_ASSIN.map((s) => { return '<button type="button" class="sug" data-sug-assin="' + esc(s) + '">+ ' + esc(s) + '</button>'; }).join('');
 $('#sugestoes').innerHTML = '<span class="hint">Sugestões:</span>' + SUGESTOES.map((s) => { return '<button type="button" class="sug" data-sug="' + esc(s) + '">+ ' + esc(s) + '</button>'; }).join('');
 const telaLarga = matchMedia('(min-width: 601px)').matches;
-$$('[data-dobra]').forEach((d) => { d.open = telaLarga; });
+$$('[data-dobra]').forEach((d) => { d.open = telaLarga && !d.closest('dialog'); });
 $('#bvMascote').innerHTML = tostao('acenando', 'grande');
 $('#anCats').innerHTML = Object.keys(CAT_BESTEIRA).map((k, i) => `<label class="chip"><input type="radio" name="anCat" value="${k}"${i === 0 ? ' checked' : ''}><span>${CAT_BESTEIRA[k]}</span></label>`).join('');
 $('#anCategoria').innerHTML = optsCat('outros');
