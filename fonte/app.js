@@ -126,6 +126,8 @@ function linkGoogle(txt){
   return /^\/(?:a\/macros\/[A-Za-z0-9.-]+\/|macros\/)(?:u\/\d{1,2}\/)?s\/[A-Za-z0-9_-]{20,120}\/exec$/.test(u.pathname) ? u.origin + u.pathname : '';
 }
 function temDados(s){ return Boolean(s.salario || s.contas.length || s.cartao.itens.length || s.anuais.length || s.porquinhos.length || s.besteira.gastos.length || s.extras.length); }
+function bolsoVazio(s){ return !temDados(s) && !s.historico.length && !s.quitadas.length && !s.negativadas.length && s.score.valor == null; }
+function alinharMesVazio(s, ref){ if (ref && s.mesRef < ref && bolsoVazio(s)) s.mesRef = ref; return s; }
 function resumoDados(s){
   const qtd = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
   return [s.salario ? `salário de ${brl(s.salario)}` : 'sem salário', qtd(s.contas.length, 'conta', 'contas'), qtd(s.cartao.itens.length, 'compra no cartão', 'compras no cartão'),
@@ -224,7 +226,10 @@ let primeiroAcesso = false;
 function carregar(){
   try {
     const raw = local.ler(CHAVE);
-    if (raw) { const o = JSON.parse(raw), s = normalizar(o); return (o.dados || 1) < DADOS_ATUAL ? migrar(s) : s; }
+    if (raw) {
+      const o = JSON.parse(raw), s = normalizar(o);
+      return alinharMesVazio((o.dados || 1) < DADOS_ATUAL ? migrar(s) : s, cicloDoBolso(s.cartao.fechamento, new Date()).mes);
+    }
   } catch {}
   primeiroAcesso = true;
   return estadoInicial();
@@ -2182,9 +2187,11 @@ function adotarNuvem(res, avisar){
   let s = normalizar(res.estado);
   const migrado = (s.dados || 1) < DADOS_ATUAL;
   if (migrado) s = migrar(s);
+  const mesDeAntes = s.mesRef;
+  s = alinharMesVazio(s, cicloDoBolso(s.cartao.fechamento, new Date()).mes);
   S = s; primeiroAcesso = false; sync.versao = res.versao; guardarVersao();
   sync.aplicando = true; render(true); sync.aplicando = false;
-  if (migrado) { sync.pendente = true; guardarPendente(true); enviar(); }
+  if (migrado || s.mesRef !== mesDeAntes) { sync.pendente = true; guardarPendente(true); enviar(); }
   else { sync.pendente = false; guardarPendente(false); statusNuvem('ok', 'Salvo no Google'); }
   if (avisar) toast('Atualizado com o que mudou em outro aparelho.');
 }
