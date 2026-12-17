@@ -30,9 +30,9 @@ no navegador ou sincronizado na sua planilha do Google.</p>
 </div>
 
 <p align="center">
-  <img src="docs/visao-geral.png" alt="Visão geral no computador: salário, quanto fica livre, quanto dá para guardar, recado do Tostão, para onde vai o salário e dívidas" width="62%">
+  <img src="docs/visao-geral.png" alt="Visão geral no computador: salário, quanto fica livre, quanto dá para guardar, recado do Tostão, para onde vai o dinheiro e o dinheiro extra do mês" width="62%">
   <img src="docs/celular.png" alt="A mesma tela no celular, no tema escuro, com a navegação inferior" width="17%">
-  <img src="docs/porquinhos.png" alt="Um porquinho no celular: progresso, meta, onde o dinheiro está e quanto rende por mês" width="17%">
+  <img src="docs/porquinhos.png" alt="Um porquinho no celular: progresso, meta, a marcação de guardei neste mês, onde o dinheiro está e quanto rende por mês" width="17%">
 </p>
 <p align="center"><sub>Capturas com dados fictícios, geradas a partir do próprio app.</sub></p>
 
@@ -50,14 +50,15 @@ no navegador ou sincronizado na sua planilha do Google.</p>
 | | |
 |---|---|
 | 📊 **Ver o mês de uma vez** | Quanto entra, quanto já está comprometido, quanto fica livre e quanto dá para guardar sem apertar, sempre com uma margem para imprevistos. O card principal fica verde, âmbar ou vermelho conforme o mês fecha. |
+| 💰 **Dinheiro extra** | Rodou de app, fez um freela, vendeu alguma coisa, ganhou um presente ou caiu o 13º? Anote na Visão geral. O valor soma ao salário **só no mês em que entrou**, entra inteiro no que dá para gastar e guardar, e fica no histórico quando o mês fecha. A margem para imprevistos continua calculada sobre o salário, porque é ele que se repete. |
 | 🧾 **Contas e parcelas** | Contas fixas, assinaturas e empréstimos, com quantas parcelas faltam e o mês em que cada uma termina. |
 | 💳 **Cartão de crédito** | Compras parceladas, limite usado, as faturas dos próximos meses e o **dia em que a fatura fecha**. Com ele preenchido, o mês do Bolso vira no fechamento da fatura, e não no fim do calendário. |
 | 📄 **Fatura do cartão em CSV** | Baixe o CSV da fatura no app do banco e traga para o Cartão. O Bolso lê a data, o valor e a parcela de cada linha, limpa a praça do estabelecimento (`.FORTALEZA  BRA`), separa `PARC02/05` em "faltam 4 de 5", deixa o pagamento da fatura de fora e mostra tudo numa tela de conferência antes de lançar. **Importar o mesmo mês duas vezes não duplica**: cada compra ganha uma impressão digital, então o que já entrou é reconhecido, a parcela do mês seguinte atualiza a mesma compra e o que você digitou à mão é completado em vez de repetido. |
 | 🏦 **Qualquer banco, sem perfil fixo** | Não existe lista de bancos suportados, porque nenhum deles documenta o formato e todos mudam sem avisar. Em vez disso o Bolso **descobre o arquivo**: acha o cabeçalho mesmo com preâmbulo em cima, escolhe o separador pela consistência das linhas (`;`, `,`, tabulação ou `|`), distingue `1.234,56` de `1,234.56` e `31/12/2026` de `2026-12-31` olhando a coluna inteira, não confunde **Saldo** com **Valor** e entende a parcela escrita de vários jeitos (`PARC02/05`, `Parcela 2/5`, `(2/5)`). Se ainda assim eu errar uma coluna, **você corrige num seletor** em "Como eu li o arquivo" e a lista se refaz na hora. |
 | 🚗 **Gastos do ano** | IPVA, licenciamento e seguros, à vista ou parcelados. Os à vista são divididos pelos meses até o vencimento. A caixa **Descontar do saldo** tira do mês um gasto que você já separou por fora. |
-| 🐖 **Porquinhos que rendem** | Metas com ou sem prazo, com o quanto guardar por mês e um aviso quando o ritmo não chega a tempo. Cada porquinho mostra **onde o dinheiro está** (banco ou corretora), **em qual aplicação** (poupança, CDB, LCI/LCA, Tesouro Selic, Prefixado ou IPCA+, caixinha ou fundo) e **quanto rende** por mês e em 12 meses. |
+| 🐖 **Porquinhos que rendem** | Metas com ou sem prazo, com o quanto guardar por mês e um aviso quando o ritmo não chega a tempo. Cada porquinho mostra **onde o dinheiro está** (banco ou corretora), **em qual aplicação** (poupança, CDB, LCI/LCA, Tesouro Selic, Prefixado ou IPCA+, caixinha ou fundo) e **quanto rende** por mês e em 12 meses. Cada mês tem a marcação **guardei ou não**: desmarcar devolve o valor ao saldo do mês, o porquinho não recebe o depósito no fechamento e o Bolso mostra o que isso faz com a meta, em vez de recalcular tudo calado. |
 | 🏦 **Taxas do Banco Central** | O CDI e o IPCA usados no rendimento vêm da API pública do Banco Central, uma vez por mês, sem levar nenhum dado seu. Dá para digitar outro valor. |
-| 📉 **Score e negativados** | Um lugar para anotar o score que **você** consultou, com a data, e as dívidas que estão negativadas. O Tostão lembra de consultar de novo quando passam 3 meses. O que está negativado **não entra na conta do mês**: não é uma conta que vence todo mês, então fica à parte, só para você ver o tamanho e negociar. O Bolso **não consulta Serasa nem birô nenhum** — não existe API gratuita para isso, e dar a sua senha do Serasa a um app seria o oposto do que este projeto faz. |
+| 📉 **Dívidas, score e negativados** | Uma aba só para o que você deve: as parcelas em aberto de contas e cartão, com o total que ainda falta pagar, mais um lugar para anotar o score que **você** consultou, com a data, e as dívidas que estão negativadas. O Tostão lembra de consultar de novo quando passam 3 meses. O que está negativado **não entra na conta do mês**: não é uma conta que vence todo mês, então fica à parte, só para você ver o tamanho e negociar. O Bolso **não consulta Serasa nem birô nenhum** — não existe API gratuita para isso, e dar a sua senha do Serasa a um app seria o oposto do que este projeto faz. |
 | 🍟 **Besteiras** | Um teto mensal para os gastos pequenos, com anotação rápida pelo botão **Anotar**. |
 | 🧱 **FGTS** | Depósito do mês, 13º, adicional de férias e rendimento de 3% ao ano mais a TR, com o saldo atualizado a cada mês fechado e uma estimativa para 3 anos. |
 | 📅 **Fechar o mês** | Avança para o mês seguinte: desconta as parcelas, registra o que foi quitado, enche os porquinhos e, se você quiser, soma o rendimento estimado. Os próximos 12 meses aparecem projetados. |
@@ -199,11 +200,13 @@ Antes de substituir qualquer coisa, a importação mostra o que existe em cada l
 | Contas | contas do mês, assinaturas e empréstimos |
 | Cartão | valor da parcela, parcela atual, total e, quando a compra veio de uma fatura em CSV, a impressão digital que evita a duplicação numa próxima importação |
 | Anuais | IPVA, licenciamento e outros, à vista ou parcelados, e se descontam do saldo do mês |
-| Porquinhos | meta, quanto já foi guardado, prazo, quanto guardar por mês, onde está, aplicação e taxa |
+| Porquinhos | meta, quanto já foi guardado, prazo, quanto guardar por mês, onde está, aplicação, taxa e os meses em que você marcou que não guardou |
 | Besteiras | todas as anotações, cada uma com o seu mês |
-| Meses | uma linha por mês fechado: salário, contas, porquinhos, besteiras e quanto ficou livre |
+| Meses | uma linha por mês fechado: salário, dinheiro extra, contas, porquinhos, besteiras e quanto ficou livre |
 | Quitadas | o que terminou de ser pago e em que mês |
 | Negativadas | dívidas negativadas: o que é, quanto está em aberto e desde quando |
+| Dinheiro extra | o que entrou além do salário, com o valor e o mês em que entrou |
+| Importações | as últimas 30 importações de fatura, com o que cada uma mexeu, para o "Desfazer" saber ao que voltar |
 | Config | nome, mês de referência, salário, margem, teto, fechamento da fatura, taxas de referência, score consultado, FGTS e controle de versão |
 
 </details>
