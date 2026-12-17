@@ -77,7 +77,7 @@ function carregarPagina() {
       lerCsv, separadorCsv, valorFatura, parcelaDaDescricao, nomeDoLancamento, perfilDaFatura, formatoNumero, formatoData, dataFatura, lancamentosDaFatura, mesDaFatura, agruparAVista, conciliarFatura, aplicarFatura, sobraramDaFatura, refFatura, totalNegativadas, faixaDoScore,
       fotoDosItens, diferencaDeItens, registrarImportacao, desfazerImportacao, importadosSemHistorico, jaCadastrado,
       migrar, DADOS_ATUAL, lerDinheiro, lerInteiro, parcelasRestantes, parcelaAtual, ritmoAnualBesteira, projetar, somarMes,
-      pulouPorquinho, marcarGuardado, aportePorquinho, aporteEfetivo, totalExtras }; }).call(this);`, ctx);
+      pulouPorquinho, marcarGuardado, aportePorquinho, aporteEfetivo, totalExtras, bolsoVazio, alinharMesVazio }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
@@ -1301,4 +1301,30 @@ test('porquinho: os meses pulados vão e voltam pela planilha e pelo xlsx', asyn
   assert.equal(planilha.getSheetByName('Porquinhos').getRange(2, 11).getValue(), '2026-11, 2026-12');
   const doXlsx = pg.normalizar(pg.estadoDaPlanilha(await pg.abasDoXlsx(xlsxDaPlanilha(planilha))));
   assert.equal(JSON.stringify(doXlsx.porquinhos[0].pulados), '["2026-11","2026-12"]');
+});
+
+test('mês de referência: um Bolso ainda vazio acompanha o mês sozinho', () => {
+  const vazio = pg.normalizar({ mesRef: '2026-11' });
+  assert.equal(pg.bolsoVazio(vazio), true);
+  assert.equal(pg.alinharMesVazio(vazio, '2026-12').mesRef, '2026-12', 'quem nunca preencheu nada não precisa fechar mês nenhum');
+  assert.equal(pg.alinharMesVazio(pg.normalizar({ mesRef: '2027-03' }), '2026-12').mesRef, '2027-03', 'nunca anda para trás');
+
+  const comSalario = pg.normalizar({ mesRef: '2026-11', salario: 4000 });
+  assert.equal(pg.bolsoVazio(comSalario), false);
+  assert.equal(pg.alinharMesVazio(comSalario, '2026-12').mesRef, '2026-11', 'quem já preencheu algo continua fechando o mês na mão');
+
+  const comHistorico = pg.normalizar({ mesRef: '2026-11', historico: [{ mes: '2026-10', salario: 10, livre: 5 }] });
+  assert.equal(pg.alinharMesVazio(comHistorico, '2026-12').mesRef, '2026-11', 'mês já fechado antes conta como uso');
+  const soScore = pg.normalizar({ mesRef: '2026-11', score: { valor: 700, em: '2026-11-02' } });
+  assert.equal(pg.alinharMesVazio(soScore, '2026-12').mesRef, '2026-11', 'score anotado conta como uso');
+  const soExtra = pg.normalizar({ mesRef: '2026-11', extras: [{ id: 'e1', nome: 'Bico', valor: 50, mes: '2026-11' }] });
+  assert.equal(pg.alinharMesVazio(soExtra, '2026-12').mesRef, '2026-11', 'dinheiro extra anotado conta como uso');
+});
+
+test('mês de referência: a página alinha o mês ao abrir, não só no estado novo', () => {
+  const app = fs.readFileSync(path.join(RAIZ, 'fonte', 'app.js'), 'utf8');
+  const carregar = app.slice(app.indexOf('function carregar()'), app.indexOf('let timerSalvar'));
+  assert.match(carregar, /alinharMesVazio\(/, 'o que vem do navegador passa pelo alinhamento');
+  const nuvem = app.slice(app.indexOf('function adotarNuvem'), app.indexOf('function adotarNuvem') + 900);
+  assert.match(nuvem, /alinharMesVazio\(/, 'o que vem da planilha também');
 });
