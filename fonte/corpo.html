@@ -77,6 +77,7 @@
       <button type="button" class="aba" role="tab" id="aba-anuais" data-aba="anuais" aria-controls="painel-anuais">Anuais <span class="cont" data-cont="anuais"></span></button>
       <button type="button" class="aba" role="tab" id="aba-porquinhos" data-aba="porquinhos" aria-controls="painel-porquinhos">Porquinhos <span class="cont" data-cont="porquinhos"></span></button>
       <button type="button" class="aba" role="tab" id="aba-besteiras" data-aba="besteiras" aria-controls="painel-besteiras">Besteiras <span class="cont" data-cont="besteiras"></span></button>
+      <button type="button" class="aba" role="tab" id="aba-dividas" data-aba="dividas" aria-controls="painel-dividas">Dívidas <span class="cont" data-cont="dividas"></span></button>
       <button type="button" class="aba" role="tab" id="aba-fgts" data-aba="fgts" aria-controls="painel-fgts">FGTS</button>
       <button type="button" class="aba" role="tab" id="aba-relatorio" data-aba="relatorio" aria-controls="painel-relatorio">Relatório</button>
       <button type="button" class="aba" role="tab" id="aba-perfil" data-aba="perfil" aria-controls="painel-perfil">Perfil</button>
@@ -92,36 +93,26 @@
       <div class="grade grade-visao">
         <div class="grade-col">
           <article class="card">
-            <header class="card-head"><h2>Para onde vai o salário</h2><p class="hint" id="destinoSub"></p></header>
+            <header class="card-head"><h2>Para onde vai o dinheiro</h2><p class="hint" id="destinoSub"></p></header>
             <div class="seg-bar" id="segBar"></div>
             <ul class="legenda" id="segLegenda"></ul>
           </article>
-          <details class="card dobra" data-dobra>
-            <summary class="card-head"><h2>Score e negativados</h2><span class="hint">Anotado por você: o Bolso não consulta Serasa nem birô nenhum</span><span class="dobra-resumo" id="scoreResumo"></span></summary>
-            <div class="score-linha">
-              <label class="campo-rot"><span class="lbl">Score que você consultou</span><span class="cx boxed num"><input type="text" id="inScore" data-g="score" data-t="int" inputmode="numeric" maxlength="4" placeholder="0 a 1000"></span></label>
-              <label class="campo-rot"><span class="lbl">Quando consultou</span><span class="cx boxed"><input type="date" id="inScoreEm" data-g="scoreEm"></span></label>
-            </div>
-            <div class="score-medidor" id="scoreMedidor"></div>
-            <h3 class="score-sub">Dívidas negativadas</h3>
-            <p class="hint">O que está em atraso e negativado. <b>Não entra na conta do mês</b>, porque não é uma conta que vence todo mês: fica aqui para você ver o tamanho e negociar.</p>
-            <div class="tabela" id="listaNegativadas"></div>
-            <form class="form-compra" id="formNegativada" autocomplete="off">
-              <div class="form-grid form-negativada">
-                <label class="campo-rot"><span class="lbl">Qual dívida</span><span class="cx boxed"><input type="text" id="fnNome" placeholder="Ex.: cartão antigo, loja, financeira"></span></label>
-                <label class="campo-rot"><span class="lbl">Valor em aberto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fnValor" inputmode="decimal" placeholder="0,00"></span></label>
-                <label class="campo-rot"><span class="lbl">Desde</span><span class="cx boxed"><input type="date" id="fnEm"></span></label>
+        </div>
+        <div class="grade-col">
+          <article class="card">
+            <header class="card-head"><h2>Dinheiro extra do mês</h2><p class="hint" id="extrasSub"></p></header>
+            <div class="num-lg" id="extrasTotal"></div>
+            <div class="tabela" id="listaExtras"></div>
+            <form class="form-compra" id="formExtra" autocomplete="off">
+              <div class="form-grid form-extra">
+                <label class="campo-rot"><span class="lbl">De onde veio</span><span class="cx boxed"><input type="text" id="feNome" placeholder="Ex.: Uber, freela, 13º, presente"></span></label>
+                <label class="campo-rot"><span class="lbl">Valor</span><span class="cx boxed num"><span>R$</span><input type="text" id="feValor" inputmode="decimal" enterkeyhint="done" placeholder="0,00"></span></label>
                 <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Anotar</button>
               </div>
             </form>
-          </details>
-        </div>
-        <div class="grade-col">
-          <details class="card dobra" data-dobra>
-            <summary class="card-head"><h2>Dívidas e parcelas</h2><span class="hint">Somando todas as parcelas que ainda faltam</span><span class="dobra-resumo" id="devoResumo"></span></summary>
-            <div class="num-lg" id="devoTotal"></div>
-            <ul class="lista-div" id="listaDividas"></ul>
-          </details>
+            <p class="hint">Rodou de app, fez um freela, vendeu alguma coisa, ganhou um presente ou caiu o 13º? Anote aqui. Soma ao salário só no mês de referência e entra na conta do que dá para gastar e guardar.</p>
+            <div id="extrasPassado"></div>
+          </article>
         </div>
       </div>
       <details class="card dobra" data-dobra>
@@ -217,7 +208,7 @@
     <section class="painel" id="painel-porquinhos" role="tabpanel" aria-labelledby="aba-porquinhos" hidden>
       <header class="sec-head">
         <div><h2>Porquinhos</h2><p class="hint">Dinheiro separado por objetivo: quitar uma dívida, a entrada do apartamento, a mobília. Diga quanto precisa, até quando e quanto guarda por mês. Se não chegar a tempo, o porquinho mostra quanto seria preciso.</p></div>
-        <div class="total-box"><span class="eyebrow">Por mês, somando todos</span><strong id="pqTotal"></strong></div>
+        <div class="total-box"><span class="eyebrow">Por mês, somando todos</span><strong id="pqTotal"></strong><small class="total-nota" id="pqTotalNota"></small></div>
       </header>
       <div class="grade grade-2">
         <details class="card dobra" data-dobra>
@@ -283,6 +274,46 @@
           <details class="card dobra" data-dobra><summary><h3>Por tipo</h3></summary><ul class="hbars" id="bsCat"></ul></details>
           <details class="card dobra" data-dobra><summary><h3>Meses anteriores <small class="muted">(R$)</small></h3></summary><div id="bsHist"></div></details>
         </div>
+      </div>
+    </section>
+
+    <section class="painel" id="painel-dividas" role="tabpanel" aria-labelledby="aba-dividas" hidden>
+      <header class="sec-head">
+        <div><h2>Dívidas</h2><p class="hint">Tudo o que você ainda deve: as parcelas que seguem caindo todo mês, o que está negativado e o score que você anotou.</p></div>
+        <div class="total-box"><span class="eyebrow">Falta pagar em parcelas</span><strong id="devoTotal"></strong></div>
+      </header>
+      <div class="grade grade-lado">
+        <div class="grade-col">
+          <article class="card">
+            <div class="linha-tit"><h3>Parcelas em aberto</h3></div>
+            <p class="hint">Somando todas as parcelas que ainda faltam, de contas e do cartão. Essas já entram na conta do mês.</p>
+            <ul class="lista-div" id="listaDividas"></ul>
+          </article>
+          <article class="card">
+            <div class="linha-tit"><h3>Dívidas negativadas</h3><span class="sub-total" id="scoreResumo"></span></div>
+            <p class="hint">O que está em atraso e negativado. <b>Não entra na conta do mês</b>, porque não é uma conta que vence todo mês: fica aqui para você ver o tamanho e negociar.</p>
+            <div class="tabela" id="listaNegativadas"></div>
+            <form class="form-compra" id="formNegativada" autocomplete="off">
+              <div class="form-grid form-negativada">
+                <label class="campo-rot"><span class="lbl">Qual dívida</span><span class="cx boxed"><input type="text" id="fnNome" placeholder="Ex.: cartão antigo, loja, financeira"></span></label>
+                <label class="campo-rot"><span class="lbl">Valor em aberto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fnValor" inputmode="decimal" placeholder="0,00"></span></label>
+                <label class="campo-rot"><span class="lbl">Desde</span><span class="cx boxed"><input type="date" id="fnEm"></span></label>
+                <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Anotar</button>
+              </div>
+            </form>
+          </article>
+        </div>
+        <aside class="grade-col" aria-label="Score de crédito">
+          <article class="card">
+            <div class="linha-tit"><h3>Score</h3></div>
+            <p class="hint">Anotado por você: o Bolso não consulta Serasa nem birô nenhum.</p>
+            <div class="score-linha">
+              <label class="campo-rot"><span class="lbl">Score que você consultou</span><span class="cx boxed num"><input type="text" id="inScore" data-g="score" data-t="int" inputmode="numeric" maxlength="4" placeholder="0 a 1000"></span></label>
+              <label class="campo-rot"><span class="lbl">Quando consultou</span><span class="cx boxed"><input type="date" id="inScoreEm" data-g="scoreEm"></span></label>
+            </div>
+            <div class="score-medidor" id="scoreMedidor"></div>
+          </article>
+        </aside>
       </div>
     </section>
 
@@ -376,6 +407,7 @@
       <a href="#cartao"><span data-icon="cartao"></span><span><b>Cartão de crédito</b><small>Parcelas e fatura do mês</small></span></a>
       <a href="#anuais"><span data-icon="calendario"></span><span><b>Gastos do ano</b><small>IPVA, licenciamento, IPTU</small></span></a>
       <a href="#besteiras"><span data-icon="cafe"></span><span><b>Besteiras</b><small>Delivery, lanche, comprinhas</small></span></a>
+      <a href="#dividas"><span data-icon="alerta"></span><span><b>Dívidas</b><small>Parcelas, negativados e score</small></span></a>
       <a href="#fgts"><span data-icon="banco"></span><span><b>FGTS</b><small>Saldo, depósitos e rendimento</small></span></a>
       <a href="#relatorio"><span data-icon="impressora"></span><span><b>Relatório</b><small>PDF do mês</small></span></a>
       <a href="#perfil"><span data-icon="usuario"></span><span><b>Perfil</b><small>Nome, conta Google e backup</small></span></a>
