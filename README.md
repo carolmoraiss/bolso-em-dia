@@ -30,9 +30,9 @@ no navegador ou sincronizado na sua planilha do Google.</p>
 </div>
 
 <p align="center">
-  <img src="docs/visao-geral.png" alt="Visão geral no computador: salário, quanto fica livre, quanto dá para guardar, recado do Tostão, para onde vai o salário e dívidas" width="62%">
+  <img src="docs/visao-geral.png" alt="Visão geral no computador: salário, quanto fica livre, quanto dá para guardar, recado do Tostão, para onde vai o dinheiro e o dinheiro extra do mês" width="62%">
   <img src="docs/celular.png" alt="A mesma tela no celular, no tema escuro, com a navegação inferior" width="17%">
-  <img src="docs/porquinhos.png" alt="Um porquinho no celular: progresso, meta, onde o dinheiro está e quanto rende por mês" width="17%">
+  <img src="docs/porquinhos.png" alt="Um porquinho no celular: progresso, meta, a marcação de guardei neste mês, onde o dinheiro está e quanto rende por mês" width="17%">
 </p>
 <p align="center"><sub>Capturas com dados fictícios, geradas a partir do próprio app.</sub></p>
 
