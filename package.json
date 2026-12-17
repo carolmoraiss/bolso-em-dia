@@ -1,7 +1,8 @@
 {
   "name": "bolso-em-dia",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "description": "Finanças pessoais num arquivo HTML só, com sincronização opcional numa planilha do Google.",
   "scripts": {
     "build": "python3 montar.py",
