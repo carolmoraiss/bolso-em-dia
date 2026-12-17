@@ -90,16 +90,39 @@
       <div id="primeirosPassos"></div>
       <div id="avisoAnuais"></div>
       <div class="grade grade-visao">
-        <article class="card">
-          <header class="card-head"><h2>Para onde vai o salário</h2><p class="hint" id="destinoSub"></p></header>
-          <div class="seg-bar" id="segBar"></div>
-          <ul class="legenda" id="segLegenda"></ul>
-        </article>
-        <details class="card dobra" data-dobra>
-          <summary class="card-head"><h2>Dívidas e parcelas</h2><span class="hint">Somando todas as parcelas que ainda faltam</span><span class="dobra-resumo" id="devoResumo"></span></summary>
-          <div class="num-lg" id="devoTotal"></div>
-          <ul class="lista-div" id="listaDividas"></ul>
-        </details>
+        <div class="grade-col">
+          <article class="card">
+            <header class="card-head"><h2>Para onde vai o salário</h2><p class="hint" id="destinoSub"></p></header>
+            <div class="seg-bar" id="segBar"></div>
+            <ul class="legenda" id="segLegenda"></ul>
+          </article>
+          <details class="card dobra" data-dobra>
+            <summary class="card-head"><h2>Score e negativados</h2><span class="hint">Anotado por você: o Bolso não consulta Serasa nem birô nenhum</span><span class="dobra-resumo" id="scoreResumo"></span></summary>
+            <div class="score-linha">
+              <label class="campo-rot"><span class="lbl">Score que você consultou</span><span class="cx boxed num"><input type="text" id="inScore" data-g="score" data-t="int" inputmode="numeric" maxlength="4" placeholder="0 a 1000"></span></label>
+              <label class="campo-rot"><span class="lbl">Quando consultou</span><span class="cx boxed"><input type="date" id="inScoreEm" data-g="scoreEm"></span></label>
+            </div>
+            <div class="score-medidor" id="scoreMedidor"></div>
+            <h3 class="score-sub">Dívidas negativadas</h3>
+            <p class="hint">O que está em atraso e negativado. <b>Não entra na conta do mês</b>, porque não é uma conta que vence todo mês: fica aqui para você ver o tamanho e negociar.</p>
+            <div class="tabela" id="listaNegativadas"></div>
+            <form class="form-compra" id="formNegativada" autocomplete="off">
+              <div class="form-grid form-negativada">
+                <label class="campo-rot"><span class="lbl">Qual dívida</span><span class="cx boxed"><input type="text" id="fnNome" placeholder="Ex.: cartão antigo, loja, financeira"></span></label>
+                <label class="campo-rot"><span class="lbl">Valor em aberto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fnValor" inputmode="decimal" placeholder="0,00"></span></label>
+                <label class="campo-rot"><span class="lbl">Desde</span><span class="cx boxed"><input type="date" id="fnEm"></span></label>
+                <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Anotar</button>
+              </div>
+            </form>
+          </details>
+        </div>
+        <div class="grade-col">
+          <details class="card dobra" data-dobra>
+            <summary class="card-head"><h2>Dívidas e parcelas</h2><span class="hint">Somando todas as parcelas que ainda faltam</span><span class="dobra-resumo" id="devoResumo"></span></summary>
+            <div class="num-lg" id="devoTotal"></div>
+            <ul class="lista-div" id="listaDividas"></ul>
+          </details>
+        </div>
       </div>
       <details class="card dobra" data-dobra>
         <summary class="card-head"><h2>Próximos 12 meses</h2><span class="hint">Quanto fica livre em cada mês, já contando parcelas que acabam e porquinhos que enchem.</span><span class="dobra-resumo" id="projResumo"></span></summary>
@@ -142,6 +165,12 @@
       </header>
       <div class="grade grade-lado">
         <div class="card">
+          <div class="ct-barra">
+            <button type="button" class="btn btn-sm" data-acao="fatura"><span data-icon="subir"></span>Importar fatura (CSV)</button>
+            <button type="button" class="btn btn-sm" data-acao="importacoes" id="btnImportacoes" hidden>Importações</button>
+            <p class="hint">Baixe o CSV da fatura no app do banco e traga aqui. Importar o mesmo mês duas vezes não duplica nada: eu reconheço pela data, pelo valor e pela parcela o que já entrou, e só completo o que faltava.</p>
+          </div>
+          <input type="file" id="arquivoFatura" accept="text/csv,.csv" hidden>
           <div class="tabela" id="listaCartao"></div>
           <form class="form-compra" id="formCartao" autocomplete="off">
             <h3>Lançar no cartão</h3>
@@ -149,7 +178,7 @@
               <label class="campo-rot"><span class="lbl">Descrição</span><span class="cx boxed"><input type="text" id="fcNome" placeholder="Ex.: Shopee, ingresso, farmácia"></span></label>
               <label class="campo-rot"><span class="lbl">Valor da parcela</span><span class="cx boxed num"><span>R$</span><input type="text" id="fcValor" inputmode="decimal" placeholder="0,00"></span></label>
               <label class="campo-rot"><span class="lbl">Parcela atual</span><span class="cx boxed num"><input type="text" id="fcAtual" inputmode="numeric" placeholder="1"></span></label>
-              <label class="campo-rot"><span class="lbl">De quantas</span><span class="cx boxed num"><input type="text" id="fcTotal" inputmode="numeric" placeholder="todo mês"></span></label>
+              <label class="campo-rot"><span class="lbl">De quantas</span><span class="cx boxed num"><input type="text" id="fcTotal" inputmode="numeric" enterkeyhint="done" placeholder="todo mês"></span></label>
               <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Lançar</button>
             </div>
             <p class="hint" id="fcPreview"></p>
@@ -195,27 +224,29 @@
           <summary><h3>Quanto dá pra tirar sem pesar no bolso</h3><span class="dobra-resumo" id="capResumo"></span></summary>
           <dl class="conta-dl" id="capacidade"></dl>
         </details>
-        <details class="card dobra" data-dobra>
-          <summary><h3>E se eu quiser juntar…</h3><span class="dobra-resumo">simulador</span></summary>
-          <form class="sim" id="formSim" autocomplete="off">
-          <div class="form-grid">
-            <label class="campo-rot"><span class="lbl">Para quê</span><span class="cx boxed"><input type="text" id="simNome" value="Viagem de férias"></span></label>
-            <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="simValor" inputmode="decimal" value="5.000,00"></span></label>
-            <label class="campo-rot"><span class="lbl">Em quantas vezes (meses)</span><span class="cx boxed num"><input type="text" id="simMeses" inputmode="numeric" value="10"><span class="suf">meses</span></span></label>
-          </div>
-          <output class="sim-res" id="simRes"></output>
-          <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Criar este porquinho</button>
-          </form>
-        </details>
-        <details class="card dobra" data-dobra>
-          <summary><h3>Taxas de referência</h3><span class="dobra-resumo" id="taxasResumo"></span></summary>
-          <div class="form-grid">
-            <label class="campo-rot"><span class="lbl">CDI ao ano</span><span class="cx boxed num"><input type="text" id="inCdi" data-g="cdi" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
-            <label class="campo-rot"><span class="lbl">IPCA em 12 meses</span><span class="cx boxed num"><input type="text" id="inIpca" data-g="ipca" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
-          </div>
-          <p class="hint">Servem para estimar quanto cada porquinho rende. A página busca as duas no Banco Central uma vez por mês, e você pode digitar outro valor.</p>
-          <div class="taxas-fonte"><p class="hint" id="taxasFonte" role="status"></p><button type="button" class="btn btn-sm" id="btnTaxas">Atualizar agora</button></div>
-        </details>
+        <div class="grade-col">
+          <details class="card dobra" data-dobra>
+            <summary><h3>E se eu quiser juntar…</h3><span class="dobra-resumo">simulador</span></summary>
+            <form class="sim" id="formSim" autocomplete="off">
+            <div class="form-grid">
+              <label class="campo-rot"><span class="lbl">Para quê</span><span class="cx boxed"><input type="text" id="simNome" value="Viagem de férias"></span></label>
+              <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="simValor" inputmode="decimal" value="5.000,00"></span></label>
+              <label class="campo-rot"><span class="lbl">Em quantas vezes (meses)</span><span class="cx boxed num"><input type="text" id="simMeses" inputmode="numeric" value="10"><span class="suf">meses</span></span></label>
+            </div>
+            <output class="sim-res" id="simRes"></output>
+            <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Criar este porquinho</button>
+            </form>
+          </details>
+          <details class="card dobra" data-dobra>
+            <summary><h3>Taxas de referência</h3><span class="dobra-resumo" id="taxasResumo"></span></summary>
+            <div class="form-grid">
+              <label class="campo-rot"><span class="lbl">CDI ao ano</span><span class="cx boxed num"><input type="text" id="inCdi" data-g="cdi" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
+              <label class="campo-rot"><span class="lbl">IPCA em 12 meses</span><span class="cx boxed num"><input type="text" id="inIpca" data-g="ipca" data-t="taxa" inputmode="decimal" placeholder="informe"><span class="suf">%</span></span></label>
+            </div>
+            <p class="hint">Servem para estimar quanto cada porquinho rende. A página busca as duas no Banco Central uma vez por mês, e você pode digitar outro valor.</p>
+            <div class="taxas-fonte"><p class="hint" id="taxasFonte" role="status"></p><button type="button" class="btn btn-sm" id="btnTaxas">Atualizar agora</button></div>
+          </details>
+        </div>
       </div>
       <div class="porqs" id="listaPorq"></div>
       <div><button type="button" class="btn" data-add="porquinhos"><span data-icon="mais"></span>Novo porquinho em branco</button></div>
@@ -240,7 +271,7 @@
           <h3>Anotar besteira</h3>
           <div class="form-grid">
             <label class="campo-rot"><span class="lbl">O que foi</span><span class="cx boxed"><input type="text" id="fbDesc" placeholder="Ex.: açaí, lanche, delivery"></span></label>
-            <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fbValor" inputmode="decimal" placeholder="0,00"></span></label>
+            <label class="campo-rot"><span class="lbl">Quanto</span><span class="cx boxed num"><span>R$</span><input type="text" id="fbValor" inputmode="decimal" enterkeyhint="done" placeholder="0,00"></span></label>
           </div>
           <fieldset class="chips"><legend class="lbl">Tipo</legend><div class="chips-lista" id="fbCats"></div></fieldset>
           <button class="btn btn-primary" type="submit"><span data-icon="mais"></span>Anotar</button>
@@ -365,7 +396,7 @@
     </div>
     <form id="formAnotar" class="anotar-form" autocomplete="off">
       <label class="campo-rot"><span class="lbl" id="anValorRot">Quanto foi</span><span class="cx boxed num grande"><span>R$</span><input type="text" id="anValor" inputmode="decimal" placeholder="0,00"></span></label>
-      <label class="campo-rot"><span class="lbl" id="anNomeRot">O que foi</span><span class="cx boxed"><input type="text" id="anNome" maxlength="120" placeholder="Ex.: açaí, lanche, delivery"></span></label>
+      <label class="campo-rot"><span class="lbl" id="anNomeRot">O que foi</span><span class="cx boxed"><input type="text" id="anNome" maxlength="120" enterkeyhint="done" placeholder="Ex.: açaí, lanche, delivery"></span></label>
       <fieldset class="chips" data-so="besteira"><legend class="lbl">Tipo</legend><div class="chips-lista" id="anCats"></div></fieldset>
       <div class="form-grid" data-so="cartao" hidden>
         <label class="campo-rot"><span class="lbl">Parcela atual</span><span class="cx boxed num"><input type="text" id="anParcAtual" inputmode="numeric" placeholder="1"></span></label>
@@ -383,6 +414,52 @@
 
 <div class="tip" id="tip" role="tooltip" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog id="dlgFatura" class="dlg-larga" aria-labelledby="dftTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dftTit">Conferir a fatura</h2>
+    <p class="hint" id="dftResumo"></p>
+    <p class="fat-aviso" id="dftAviso" hidden></p>
+    <label class="check" id="dftOutroMesRot" hidden><input type="checkbox" id="dftOutroMes"><span id="dftOutroMesTxt"></span></label>
+    <details class="card dobra fat-mapa" data-dobra>
+      <summary><h3>Como eu li o arquivo</h3><span class="dobra-resumo" id="dftMapaResumo"></span></summary>
+      <p class="hint">Se eu errei alguma coluna, corrija aqui e a lista abaixo se refaz. Vale para qualquer banco, mesmo um que eu nunca tenha visto.</p>
+      <div class="fat-mapa-grade">
+        <label class="campo-rot"><span class="lbl">Data</span><span class="cx boxed"><select id="dftColData"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Descrição</span><span class="cx boxed"><select id="dftColDesc"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Valor</span><span class="cx boxed"><select id="dftColValor"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Final do cartão</span><span class="cx boxed"><select id="dftColFinal"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Categoria</span><span class="cx boxed"><select id="dftColCat"></select></span></label>
+        <label class="campo-rot"><span class="lbl">Números</span><span class="cx boxed"><select id="dftFmtNum"><option value="br">1.234,56</option><option value="en">1,234.56</option></select></span></label>
+        <label class="campo-rot"><span class="lbl">Datas</span><span class="cx boxed"><select id="dftFmtData"><option value="dmy">31/12/2026</option><option value="iso">2026-12-31</option><option value="mdy">12/31/2026</option></select></span></label>
+      </div>
+    </details>
+    <label class="check"><input type="checkbox" id="dftJuntar"><span>Juntar as compras à vista num item só por cartão</span></label>
+    <div class="fat-lista" id="dftLista"></div>
+    <label class="check" id="dftLimparRot" hidden><input type="checkbox" id="dftLimpar"><span id="dftLimparTxt"></span></label>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancel" type="submit">Cancelar</button>
+      <button class="btn btn-primary" value="ok" type="submit" id="dftOk">Lançar no cartão</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgImport" class="dlg-larga" aria-labelledby="dimTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dimTit">Importações</h2>
+    <p class="hint">Tudo o que já entrou por CSV fica aqui. Desfazer devolve o cartão exatamente ao que era antes daquela importação, mesmo semanas depois — o que você digitou à mão no meio do caminho não se perde.</p>
+    <div id="dimOrfas" hidden>
+      <h3 class="fat-grupo">Compras de uma importação antiga</h3>
+      <p class="hint" id="dimOrfasTxt"></p>
+      <div class="fat-lista" id="dimOrfasLista"></div>
+      <button type="button" class="btn btn-sm" id="dimOrfasTirar">Tirar do cartão as marcadas</button>
+    </div>
+    <div class="imp-lista" id="dimLista"></div>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancel" type="submit">Fechar</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlgFechar" aria-labelledby="dfTit">
   <form method="dialog" class="dlg">
@@ -413,8 +490,8 @@
   <form method="dialog" class="dlg" id="formSenha" autocomplete="off">
     <h2 id="dsTit">Senha do backup</h2>
     <p id="dsTxt"></p>
-    <label class="campo-rot"><span class="lbl">Senha</span><span class="cx boxed"><input type="password" id="dsSenha" autocomplete="new-password" spellcheck="false"></span></label>
-    <label class="campo-rot" id="dsConfRot"><span class="lbl">Repita a senha</span><span class="cx boxed"><input type="password" id="dsConf" autocomplete="new-password" spellcheck="false"></span></label>
+    <label class="campo-rot"><span class="lbl">Senha</span><span class="cx boxed"><input type="password" id="dsSenha" autocomplete="new-password" enterkeyhint="done" spellcheck="false"></span></label>
+    <label class="campo-rot" id="dsConfRot"><span class="lbl">Repita a senha</span><span class="cx boxed"><input type="password" id="dsConf" autocomplete="new-password" enterkeyhint="done" spellcheck="false"></span></label>
     <p class="erro-senha" id="dsErro" role="alert"></p>
     <div class="dlg-acoes">
       <button class="btn" value="cancel" type="submit">Cancelar</button>
@@ -430,7 +507,7 @@
     <h2 id="bvTit">Oi! Eu sou o Tostão</h2>
     <p class="hint">Vou te ajudar a organizar o mês. Para começar, só preciso de duas coisas. O resto você preenche aos poucos, quando quiser.</p>
     <label class="campo-rot"><span class="lbl">Como você quer ser chamado?</span><span class="cx boxed"><input type="text" id="bvNome" maxlength="60" autocomplete="given-name" placeholder="Seu nome"></span></label>
-    <label class="campo-rot"><span class="lbl">Quanto você recebe por mês, já com descontos?</span><span class="cx boxed num"><span>R$</span><input type="text" id="bvSalario" inputmode="decimal" placeholder="0,00"></span></label>
+    <label class="campo-rot"><span class="lbl">Quanto você recebe por mês, já com descontos?</span><span class="cx boxed num"><span>R$</span><input type="text" id="bvSalario" inputmode="decimal" enterkeyhint="done" placeholder="0,00"></span></label>
     <p class="erro-senha" id="bvErro" role="alert"></p>
     <div class="dlg-acoes">
       <button class="btn" type="button" id="bvImportar">Tenho um backup</button>
@@ -449,7 +526,7 @@
       <label class="onde-op"><input type="radio" name="onde" value="google"><span><b>Na minha planilha do Google</b><small>Sincroniza computador e celular. Precisa do Bolso em Dia instalado na sua conta Google.</small></span></label>
     </div>
     <div class="onde-google" id="ondeGoogle">
-      <label class="campo-rot"><span class="lbl">Link do seu Bolso em Dia no Google</span><span class="cx boxed"><input type="text" id="ondeLink" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></span></label>
+      <label class="campo-rot"><span class="lbl">Link do seu Bolso em Dia no Google</span><span class="cx boxed"><input type="text" id="ondeLink" inputmode="url" enterkeyhint="done" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></span></label>
       <p class="hint">É o endereço que termina em <b>/exec</b>, o mesmo que você abre no celular. Ainda não tem? <a href="https://github.com/carolmoraiss/bolso-em-dia#no-google-sincronizado" target="_blank" rel="noopener noreferrer">Veja como instalar</a>.</p>
     </div>
     <label class="check" id="ondeLevarRot"><input type="checkbox" id="ondeLevar" checked><span id="ondeLevarTxt"></span></label>
