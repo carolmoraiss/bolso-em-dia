@@ -151,6 +151,7 @@ function exemplo() {
     besteira: { teto: 300, gastos: [{ id: 'b1', data: '2027-01-05', desc: 'Café', cat: 'lanche', valor: 25, mes: '2027-01' }] },
     score: { valor: 720, em: '2026-12-01' },
     negativadas: [{ id: 'n1', nome: 'Cartão antigo', valor: 1800, em: '2025-06-10' }],
+    extras: [{ id: 'e1', nome: '13º salário', valor: 2000, mes: '2026-12' }],
     importacoes: [{ id: 'im1', em: '2026-12-16', hora: '14:30', arquivo: 'fatura.csv', mes: '2026-12', lancados: 1, completados: 1, tirados: 0,
       tocados: [{ id: 'k1', existia: true, antes: { id: 'k1', nome: 'Fone', valor: 80, parcelas: 3, total: 3, origem: '' } }, { id: 'k2', existia: false, antes: null }] }],
     historico: [], quitadas: [], taxas: { cdi: 13.65, ipca: 4.63, cdiEm: '2026-11-27', ipcaEm: '2026-10-01', buscadoEm: '2026-11-30' },
@@ -397,7 +398,9 @@ test('onde salvar: só aceita o link de um app do Google Apps Script', () => {
 test('onde salvar: resumo mostra o que existe antes de substituir', () => {
   assert.equal(pg.temDados(pg.estadoInicial()), false);
   assert.equal(pg.temDados(exemplo()), true);
-  assert.equal(pg.resumoDados(exemplo()), 'salário de R$ 4.000,00, 4 contas, 2 compras no cartão, 2 porquinhos, mês de janeiro de 2027');
+  assert.equal(pg.resumoDados(exemplo()), 'salário de R$ 4.000,00, 4 contas, 2 compras no cartão, 2 porquinhos, 1 entrada extra, mês de janeiro de 2027');
+  assert.equal(pg.resumoDados(pg.normalizar({ salario: 4000, mesRef: '2027-01' })), 'salário de R$ 4.000,00, 0 contas, 0 compras no cartão, 0 porquinhos, mês de janeiro de 2027', 'sem extra, nada de entrada extra no resumo');
+  assert.equal(pg.temDados(pg.normalizar({ extras: [{ id: 'e1', nome: 'Bico', valor: 50, mes: '2027-01' }] })), true, 'só com dinheiro extra já há o que substituir');
 });
 
 test('link da planilha: só aceita o endereço do Google Sheets', () => {
@@ -438,7 +441,7 @@ test('servidor: cria as abas, devolve os mesmos dados e detecta conflito', () =>
   assert.equal(s1.ok, true);
   assert.equal(s1.versao, 1);
   assert.equal(planilha.getSheetByName('Página1'), null);
-  assert.deepEqual(planilha.getSheets().map((a) => a.nome), ['Contas', 'Cartão', 'Anuais', 'Porquinhos', 'Besteiras', 'Meses', 'Quitadas', 'Negativadas', 'Importações', 'Config']);
+  assert.deepEqual(planilha.getSheets().map((a) => a.nome), ['Contas', 'Cartão', 'Anuais', 'Porquinhos', 'Besteiras', 'Meses', 'Quitadas', 'Negativadas', 'Dinheiro extra', 'Importações', 'Config']);
   assert.equal(JSON.stringify(pg.normalizar(srv.carregarDados().estado)), JSON.stringify(pg.normalizar(dados)));
   assert.equal(srv.salvarDados(JSON.stringify(dados), 0).conflito, true);
 });
@@ -1173,4 +1176,63 @@ test('fatura: a tela chama a conciliação com as outras seções, senão o avis
   for (const c of chamadas) {
     assert.ok(/contas/.test(c) && /anuais/.test(c), 'a chamada precisa levar contas e anuais: ' + c);
   }
+});
+
+test('dinheiro extra: soma ao salário só no mês em que entrou, sem inflar a margem', () => {
+  const s = exemplo();
+  s.extras.push({ id: 'e2', nome: 'Uber no fim de semana', valor: 450, mes: '2027-01' });
+  const r = pg.resumo(s);
+  assert.equal(r.extras, 450, 'só o extra de janeiro conta');
+  assert.equal(r.entradas, 4450);
+  assert.equal(r.salario, 4000, 'o salário em si não muda');
+  assert.equal(r.margem, 400, 'a margem para imprevistos continua sendo 10% do salário');
+  assert.equal(r.guardavel, 1850, 'o extra entra inteiro no que dá para guardar');
+  assert.equal(r.livre, 1900);
+  s.mesRef = '2027-02';
+  assert.equal(pg.resumo(s).extras, 0, 'o mês seguinte não herda o extra');
+  assert.equal(pg.resumo(s).entradas, 4000);
+});
+
+test('dinheiro extra: fechar o mês guarda o valor no histórico e não o repete adiante', () => {
+  const s = exemplo();
+  s.extras.push({ id: 'e2', nome: 'Freela', valor: 600, mes: '2027-01' });
+  const { estado } = pg.avancarMes(s, true);
+  assert.equal(estado.historico[0].extras, 600, 'o mês fechado lembra quanto entrou de extra');
+  assert.equal(estado.historico[0].salario, 4000);
+  assert.equal(estado.extras.length, 2, 'as entradas ficam anotadas no mês delas');
+  assert.equal(pg.resumo(estado).extras, 0, 'fevereiro começa só com o salário');
+  assert.equal(pg.normalizar(JSON.parse(JSON.stringify(estado))).historico[0].extras, 600, 'sobrevive ao salvar e recarregar');
+});
+
+test('dinheiro extra: valor estranho na planilha não vira saldo do nada', () => {
+  const s = pg.normalizar({ mesRef: '2027-01', salario: 1, contas: [], extras: [
+    { id: 'e1', nome: 'Bico', valor: 100, mes: '2027-01' },
+    { id: 'e2', nome: 'Negativo', valor: -50, mes: '2027-01' },
+    { nome: 'Sem id nem mês', valor: 10, mes: 'quando der' },
+    { id: 'e4', nome: 'N'.repeat(200), valor: 5, mes: '2027-01' },
+    'isto não é uma entrada'
+  ] });
+  assert.equal(s.extras.length, 4, 'o que não é objeto cai fora');
+  assert.equal(s.extras[1].valor, 0, 'extra negativo vira zero, não desconta do mês');
+  assert.equal(s.extras[2].mes, '2027-01', 'mês ilegível cai no mês de referência');
+  assert.match(s.extras[2].id, /^[A-Za-z0-9_-]{1,40}$/, 'ganha um id');
+  assert.equal(s.extras[3].nome.length, 80, 'nome longo é cortado');
+  assert.equal(pg.resumo(s).extras, 115);
+  const demais = pg.normalizar({ extras: Array.from({ length: 400 }, (_, i) => ({ id: 'x' + i, nome: 'n', valor: 1, mes: '2027-01' })) });
+  assert.equal(demais.extras.length, 300, 'a lista tem teto');
+});
+
+test('dinheiro extra: vai e volta pela planilha do Google e pelo backup em xlsx', async () => {
+  const planilha = criarPlanilha();
+  const srv = carregarServidor(planilha);
+  const dados = exemplo();
+  dados.extras.push({ id: 'e2', nome: '=HYPERLINK("http://atacante.example")', valor: 450, mes: '2027-01' });
+  srv.salvarDados(JSON.stringify(dados), 0);
+  const volta = srv.carregarDados().estado;
+  assert.equal(volta.extras.length, 2);
+  assert.deepEqual(volta.extras.map((e) => [e.valor, e.mes]), [[2000, '2026-12'], [450, '2027-01']]);
+  assert.equal(planilha.getSheetByName('Dinheiro extra').getRange(3, 2).getValue()[0], "'", 'fórmula vira texto');
+  assert.equal(planilha.getSheetByName('Dinheiro extra').getRange(1, 2).getValue(), 'De onde veio');
+  const doXlsx = pg.estadoDaPlanilha(await pg.abasDoXlsx(xlsxDaPlanilha(planilha)));
+  assert.equal(JSON.stringify(pg.normalizar(doXlsx).extras), JSON.stringify(pg.normalizar(volta).extras));
 });
