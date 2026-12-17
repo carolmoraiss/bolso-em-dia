@@ -10,6 +10,7 @@ const TEXTO = '@', DINHEIRO = 'R$ #,##0.00', INTEIRO = '0', PORCENTO = '0.0', TA
 const REF_MAX = 160;
 const IMPORT_MAX = 30;
 const EXTRA_MAX = 300;
+const PULADOS_MAX = 60;
 const JSON_MAX = 40000;
 
 const COLUNAS = {
@@ -18,7 +19,8 @@ const COLUNAS = {
     ['Veio da fatura (não mexa)', TEXTO, 210]],
   anuais: [['ID', TEXTO, 90], ['Gasto', TEXTO, 200], ['Valor no ano', DINHEIRO, 120], ['Mês de vencimento ou da 1ª parcela (1 a 12)', INTEIRO, 290], ['Parcelas', INTEIRO, 90], ['Já separado (só à vista)', DINHEIRO, 180], ['Desconta do saldo do mês (sim ou não)', TEXTO, 250]],
   porquinhos: [['ID', TEXTO, 90], ['Porquinho', TEXTO, 200], ['Meta', DINHEIRO, 120], ['Guardado', DINHEIRO, 120], ['Até (AAAA-MM)', TEXTO, 120], ['Guardo por mês', DINHEIRO, 140], ['Exemplo', TEXTO, 80],
-    ['Onde está', TEXTO, 160], ['Aplicação', TEXTO, 200], ['Taxa (% do CDI, % ao ano ou IPCA + % ao ano)', TAXA, 300]],
+    ['Onde está', TEXTO, 160], ['Aplicação', TEXTO, 200], ['Taxa (% do CDI, % ao ano ou IPCA + % ao ano)', TAXA, 300],
+    ['Meses em que não guardei (AAAA-MM, separados por vírgula)', TEXTO, 330]],
   besteiras: [['ID', TEXTO, 90], ['Data', TEXTO, 100], ['Mês', TEXTO, 90], ['O que foi', TEXTO, 220], ['Tipo', TEXTO, 140], ['Valor', DINHEIRO, 100], ['Exemplo', TEXTO, 80]],
   meses: [['Mês', TEXTO, 90], ['Ano', INTEIRO, 70], ['Nome do mês', TEXTO, 110], ['Salário', DINHEIRO, 120], ['Contas, cartão e anuais', DINHEIRO, 180], ['Cartão', DINHEIRO, 110], ['Anuais', DINHEIRO, 110], ['Porquinhos', DINHEIRO, 120], ['Teto de besteira', DINHEIRO, 130], ['Besteira gasta', DINHEIRO, 120], ['Livre', DINHEIRO, 110], ['Dinheiro extra', DINHEIRO, 130]],
   quitadas: [['Item', TEXTO, 220], ['Mês da última parcela', TEXTO, 170], ['Onde', TEXTO, 100]],
@@ -149,7 +151,7 @@ function montarEstado_(ss, cfg) {
     porquinhos: ler('porquinhos').map((r) => {
       return { id: txt_(r[0]), nome: txt_(r[1]), meta: num_(r[2]) || 0, guardado: num_(r[3]) || 0,
         ate: txt_(r[4], 'yyyy-MM') || null, mensal: num_(r[5]), exemplo: txt_(r[6]).toLowerCase() === 'sim',
-        onde: txt_(r[7]), aplicacao: txt_(r[8]) ? chave_(r[8], APLICACOES) : '', taxa: num_(r[9]) };
+        onde: txt_(r[7]), aplicacao: txt_(r[8]) ? chave_(r[8], APLICACOES) : '', taxa: num_(r[9]), pulados: meses_(r[10]) };
     }),
     taxas: { cdi: num_(cfg.cdi), ipca: num_(cfg.ipca), cdiEm: txt_(cfg.cdiEm, 'yyyy-MM-dd'), ipcaEm: txt_(cfg.ipcaEm, 'yyyy-MM-dd'),
       buscadoEm: txt_(cfg.taxasBuscadasEm, 'yyyy-MM-dd') },
@@ -212,7 +214,7 @@ function escreverTudo_(ss, s) {
   }));
   escreverAba_(ss, 'porquinhos', lista(s.porquinhos, 200).map((p) => {
     return [id_(p.id), texto_(p.nome), numero_(p.meta) || '', numero_(p.guardado) || 0, mesTxt_(p.ate), numero_(p.mensal), p.exemplo ? 'sim' : '',
-      texto_(p.onde, 40), p.aplicacao ? rotulo_(APLICACOES, p.aplicacao) : '', numero_(p.taxa)];
+      texto_(p.onde, 40), p.aplicacao ? rotulo_(APLICACOES, p.aplicacao) : '', numero_(p.taxa), mesesTxt_(p.pulados)];
   }));
   escreverAba_(ss, 'besteiras', lista(besteira.gastos, 5000)
     .map((g) => { return [id_(g.id), dataTxt_(g.data), mesTxt_(g.mes), texto_(g.desc, 200), rotulo_(CAT_BESTEIRA, g.cat), numero_(g.valor), g.exemplo ? 'sim' : '']; })
@@ -333,5 +335,7 @@ function texto_(v, max) {
 function numero_(v) { return (typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e10) ? v : ''; }
 function id_(v) { return (typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v)) ? v : ''; }
 function mesTxt_(v) { return (typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)) ? v : ''; }
+function meses_(v) { return String(v == null ? '' : v).split(/[,;\s]+/).map(mesTxt_).filter(Boolean).slice(0, PULADOS_MAX); }
+function mesesTxt_(v) { return (Array.isArray(v) ? v : []).map(mesTxt_).filter(Boolean).slice(0, PULADOS_MAX).join(', '); }
 function dataTxt_(v) { return (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : ''; }
 function rotulo_(mapa, k) { return Object.prototype.hasOwnProperty.call(mapa, k) ? mapa[k] : 'Outros'; }

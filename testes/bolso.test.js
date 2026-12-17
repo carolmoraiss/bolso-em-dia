@@ -76,7 +76,8 @@ function carregarPagina() {
     this.pg = { estadoInicial, normalizar, resumo, avancarMes, cicloDoBolso, diasDoCiclo, rendimentoPorquinho, lerTaxaBcb, urlBcb, linkPlanilha, lerZip, abasDoXlsx, estadoDaPlanilha, ehPlanilhaDoBolso, fgtsMes, projetarFgts, fgtsPorAno, linkGoogle, temDados, resumoDados, cifrar, decifrar, CRIPTO_OK, esc,
       lerCsv, separadorCsv, valorFatura, parcelaDaDescricao, nomeDoLancamento, perfilDaFatura, formatoNumero, formatoData, dataFatura, lancamentosDaFatura, mesDaFatura, agruparAVista, conciliarFatura, aplicarFatura, sobraramDaFatura, refFatura, totalNegativadas, faixaDoScore,
       fotoDosItens, diferencaDeItens, registrarImportacao, desfazerImportacao, importadosSemHistorico, jaCadastrado,
-      migrar, DADOS_ATUAL, lerDinheiro, lerInteiro, parcelasRestantes, parcelaAtual, ritmoAnualBesteira, projetar, somarMes }; }).call(this);`, ctx);
+      migrar, DADOS_ATUAL, lerDinheiro, lerInteiro, parcelasRestantes, parcelaAtual, ritmoAnualBesteira, projetar, somarMes,
+      pulouPorquinho, marcarGuardado, aportePorquinho, aporteEfetivo, totalExtras }; }).call(this);`, ctx);
   return ctx.pg;
 }
 
@@ -1235,4 +1236,69 @@ test('dinheiro extra: vai e volta pela planilha do Google e pelo backup em xlsx'
   assert.equal(planilha.getSheetByName('Dinheiro extra').getRange(1, 2).getValue(), 'De onde veio');
   const doXlsx = pg.estadoDaPlanilha(await pg.abasDoXlsx(xlsxDaPlanilha(planilha)));
   assert.equal(JSON.stringify(pg.normalizar(doXlsx).extras), JSON.stringify(pg.normalizar(volta).extras));
+});
+
+test('porquinho: marcar que não guardei devolve o dinheiro ao saldo do mês', () => {
+  const s = exemplo();
+  const antes = pg.resumo(s);
+  assert.equal(antes.porquinhos, 350);
+  pg.marcarGuardado(s.porquinhos[1], s.mesRef, false);
+  const r = pg.resumo(s);
+  assert.equal(pg.pulouPorquinho(s.porquinhos[1], '2027-01'), true);
+  assert.equal(r.porquinhos, 200, 'só o que ainda é guardado conta como saída');
+  assert.equal(r.planejadoPorquinhos, 350, 'o plano continua o mesmo');
+  assert.equal(r.livre, antes.livre + 150, 'os 150 voltam para o livre');
+  assert.equal(r.pulados.length, 1);
+  assert.equal(r.pulados[0].nome, 'Reserva');
+  assert.equal(pg.aportePorquinho(s.porquinhos[1], s.mesRef), 150, 'o quanto guardar por mês não muda');
+  assert.equal(pg.aporteEfetivo(s.porquinhos[1], s.mesRef), 0);
+  pg.marcarGuardado(s.porquinhos[1], s.mesRef, true);
+  assert.equal(pg.resumo(s).porquinhos, 350, 'desmarcar volta tudo ao normal');
+  assert.equal(s.porquinhos[1].pulados.length, 0);
+});
+
+test('porquinho: o mês que não foi guardado não entra no porquinho ao fechar', () => {
+  const s = exemplo();
+  pg.marcarGuardado(s.porquinhos[0], s.mesRef, false);
+  const { estado, eventos } = pg.avancarMes(s, true);
+  assert.equal(estado.porquinhos[0].guardado, 600, 'o guardado fica parado');
+  assert.equal(estado.porquinhos[1].guardado, 150, 'o outro porquinho recebe normalmente');
+  assert.ok(eventos.some((e) => e.tipo === 'pulou' && e.nome === 'Viagem'), 'o fechamento avisa que o mês foi pulado');
+  assert.equal(JSON.stringify(estado.porquinhos[0].pulados), '["2027-01"]', 'fica registrado o mês em que não guardei');
+  assert.equal(pg.pulouPorquinho(estado.porquinhos[0], '2027-02'), false, 'fevereiro nasce como mês a guardar');
+  assert.equal(pg.resumo(estado).porquinhos, 368.19, 'o que faltou se redistribui: a Viagem passa de 200 para 218,19 por mês para ainda chegar em dezembro');
+  assert.equal(estado.porquinhos[0].ate, '2027-12', 'o prazo não foi empurrado');
+});
+
+test('porquinho: pular um mês não mexe na projeção dos meses seguintes', () => {
+  const s = exemplo();
+  const antes = pg.projetar(s, 12).map((x) => x.r.porquinhos);
+  pg.marcarGuardado(s.porquinhos[1], s.mesRef, false);
+  const depois = pg.projetar(s, 12).map((x) => x.r.porquinhos);
+  assert.equal(depois[0], antes[0] - 150, 'só o mês marcado muda');
+  assert.equal(JSON.stringify(depois.slice(1)), JSON.stringify(antes.slice(1)), 'os meses seguintes seguem o plano');
+});
+
+test('porquinho: a lista de meses pulados é saneada e tem teto', () => {
+  const s = pg.normalizar({ porquinhos: [{ id: 'p1', nome: 'Reserva', meta: 0, guardado: 0, mensal: 100,
+    pulados: ['2027-01', '2027-01', 'ontem', '2027-13', '', null, '2026-12'] }] });
+  assert.equal(JSON.stringify(s.porquinhos[0].pulados), '["2026-12","2027-01"]', 'repetido some, inválido some, fica em ordem');
+  const demais = pg.normalizar({ porquinhos: [{ id: 'p1', nome: 'x', mensal: 10,
+    pulados: Array.from({ length: 90 }, (_, i) => '20' + String(20 + Math.floor(i / 12)).slice(-2) + '-' + String((i % 12) + 1).padStart(2, '0')) }] });
+  assert.equal(demais.porquinhos[0].pulados.length, 60, 'guarda no máximo 60 meses');
+  assert.equal(JSON.stringify(pg.normalizar({ porquinhos: [{ id: 'p1', nome: 'x', pulados: 'não é lista' }] }).porquinhos[0].pulados), '[]');
+});
+
+test('porquinho: os meses pulados vão e voltam pela planilha e pelo xlsx', async () => {
+  const planilha = criarPlanilha();
+  const srv = carregarServidor(planilha);
+  const dados = exemplo();
+  dados.porquinhos[0].pulados = ['2026-11', '2026-12'];
+  srv.salvarDados(JSON.stringify(dados), 0);
+  const volta = srv.carregarDados().estado;
+  assert.equal(JSON.stringify(volta.porquinhos[0].pulados), '["2026-11","2026-12"]');
+  assert.equal(JSON.stringify(volta.porquinhos[1].pulados), '[]');
+  assert.equal(planilha.getSheetByName('Porquinhos').getRange(2, 11).getValue(), '2026-11, 2026-12');
+  const doXlsx = pg.normalizar(pg.estadoDaPlanilha(await pg.abasDoXlsx(xlsxDaPlanilha(planilha))));
+  assert.equal(JSON.stringify(doXlsx.porquinhos[0].pulados), '["2026-11","2026-12"]');
 });
